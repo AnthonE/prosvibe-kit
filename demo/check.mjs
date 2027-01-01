@@ -1,6 +1,7 @@
 // The demo in a real browser (Playwright's Chromium, WebGL2):
 //   node demo/check.mjs shots [dir]   one picture of every effect
 //   node demo/check.mjs yard [dir]    the boxes, plain and weathered
+//   node demo/check.mjs look [dir] page=field,view=1 …   any addresses, a picture each
 //   node demo/check.mjs page [dir]    the page as people get it, desktop and
 //                                     phone, its buttons pressed
 //   node demo/check.mjs gaps [ms]     a steady hum through each audio path
@@ -92,6 +93,18 @@ async function gaps(query) {
   return heard.map((t) => ({ frame_ms: +ms.toFixed(0), heard_s: +((t.n * 128) / t.rate).toFixed(1), silent_pct: +((100 * t.quiet) / t.n).toFixed(1), worst_gap_ms: +((t.worst * 128000) / t.rate).toFixed(0) }));
 }
 
+// How much neighbouring pixels differ in a piece of the page.
+const grain = async (page, clip) => page.evaluate(async (png) => {
+  const pic = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+  const g = new OffscreenCanvas(pic.width, pic.height).getContext('2d');
+  g.drawImage(pic, 0, 0);
+  const { data: d, width: w } = g.getImageData(0, 0, pic.width, pic.height);
+  let sum = 0;
+  // Two apart, past the dither's own step of one.
+  for (let i = 0; i < d.length - 8; i += 4) if ((i / 4) % w < w - 2) sum += Math.max(Math.abs(d[i] - d[i + 8]) - 3, 0);
+  return sum / (d.length / 4);
+}, (await page.screenshot({ clip })).toString('base64'));
+
 const [what = 'shots', dir = new URL('../target/shots', import.meta.url).pathname] = process.argv.slice(2);
 if (what === 'gaps') {
   const only = process.argv[3];
@@ -99,6 +112,13 @@ if (what === 'gaps') {
     for (const [name, q] of [['bevy_audio', '&bevy_audio=1'], ['bevy_worklet_audio', '']]) {
       console.log(`${stall} ms stall`, name.padEnd(19), JSON.stringify(await gaps(`?bare&stall=${stall}${q}`)));
     }
+  }
+} else if (what === 'look') {
+  await mkdir(dir, { recursive: true });
+  for (const q of process.argv.slice(4)) {
+    const page = await open(`?bare&${q.replaceAll(',', '&')}`, { width: 1200, height: 675 });
+    await page.screenshot({ path: join(dir, `${q.replace(/[^a-z0-9.]+/gi, '-')}.png`) });
+    await page.close();
   }
 } else if (what === 'page') {
   await mkdir(dir, { recursive: true });
@@ -125,27 +145,28 @@ if (what === 'gaps') {
     const quiet = await sound(false);
     await hide('visible');
     ok(quiet && await sound(true), `${name}: the sound stops in a hidden tab, and comes back`);
+    await page.getByRole('link', { name: 'Grass' }).click();
+    await page.waitForSelector('body[data-ready]', { timeout: 60000 });
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: join(dir, `page-field-${name}.png`) });
+    // The near ground with the grass on it, and taken off it.
+    const near = { x: width * 0.1, y: height * (name === 'phone' ? 0.58 : 0.62), width: width * 0.8, height: height * 0.08 };
+    const sown = await grain(page, near);
+    await page.evaluate(() => import('./demo.js').then((d) => d.set('bare', 1)));
+    await page.waitForTimeout(1500);
+    const bare = await grain(page, near);
+    ok(bare < sown * 0.5, `${name}: grass grows (ground detail ${bare.toFixed(2)} → ${sown.toFixed(2)})`);
     await page.getByRole('link', { name: 'Weathering' }).click();
     await page.waitForSelector('body[data-ready]', { timeout: 60000 });
     await page.waitForTimeout(3000);
-    // A piece of the concrete wall, clear of all else, and how much neighbouring pixels differ there.
-    const grain = async () => page.evaluate(async (png) => {
-      const pic = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
-      const g = new OffscreenCanvas(pic.width, pic.height).getContext('2d');
-      g.drawImage(pic, 0, 0);
-      const { data: d, width: w } = g.getImageData(0, 0, pic.width, pic.height);
-      let sum = 0;
-      // Two apart, past the dither's own step of one.
-      for (let i = 0; i < d.length - 8; i += 4) if ((i / 4) % w < w - 2) sum += Math.max(Math.abs(d[i] - d[i + 8]) - 3, 0);
-      return sum / (d.length / 4);
-    }, (await page.screenshot({ clip })).toString('base64'));
+    // A piece of the concrete wall, clear of all else.
     const clip = name === 'phone' ? { x: 170, y: 325, width: 120, height: 50 } : { x: 575, y: 200, width: 460, height: 110 };
     await page.screenshot({ path: join(dir, `page-yard-${name}.png`) });
-    const on = await grain();
+    const on = await grain(page, clip);
     await page.getByRole('button', { name: 'Weathered' }).click();
     await page.waitForTimeout(1200);
     await page.screenshot({ path: join(dir, `page-plain-${name}.png`) });
-    const off = await grain();
+    const off = await grain(page, clip);
     ok(off < on * 0.6, `${name}: the weather comes off (wall detail ${on.toFixed(2)} → ${off.toFixed(2)})`);
     await tab.close();
   }

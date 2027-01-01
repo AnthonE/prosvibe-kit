@@ -15,6 +15,7 @@ compare = ["bevy/bevy_audio", "bevy/wav"]
 shot = ["bevy/png"]
 
 [dependencies]
+bevy_meadow = { path = "../bevy_meadow" }
 bevy_popfx = { path = "../bevy_popfx" }
 bevy_weathered = { path = "../bevy_weathered" }
 bevy_worklet_audio = { path = "../bevy_worklet_audio" }

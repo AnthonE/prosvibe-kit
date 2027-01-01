@@ -9,6 +9,7 @@ Bits of our games anyone can use, in a jam or out of one. MIT.
 | | |
 |---|---|
 | **[Looking good on everything](looks/)** | How to make a 3D game look great from a gaming PC to a browser tab. Any engine. With our numbers, a script that scores a screenshot, and prompts for your AI |
+| **[`bevy_meadow`](bevy_meadow/)** | One component on your ground and grass grows on it: wind, flowers, footprints, blasts. No textures |
 | **[`bevy_weathered`](bevy_weathered/)** | One component and a plain box looks like concrete, brick or worn metal. No textures |
 | **[`bevy_popfx`](bevy_popfx/)** | Explosions, sparks, smoke and splashes for Bevy in one line. No art files, runs on WebGL2 |
 | **[`bevy_worklet_audio`](bevy_worklet_audio/)** | Sound for Bevy that keeps playing when a frame is slow, in the browser too |
@@ -17,6 +18,7 @@ The plugins are for Bevy 0.20:
 
 ```toml
 [dependencies]
+bevy_meadow = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_weathered = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_popfx = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
@@ -24,8 +26,8 @@ bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
 
 ## Try them
 
-[The demo page](https://anthone.github.io/prosvibe-kit/) has every effect, the sound and the weathered boxes, on a
-computer or a phone. To run it yourself you need the `wasm32-unknown-unknown`
+[The demo page](https://anthone.github.io/prosvibe-kit/) has every effect, the sound the grass and the weathered
+boxes, on a computer or a phone. To run it yourself you need the `wasm32-unknown-unknown`
 target and `wasm-bindgen-cli` at the version in `Cargo.lock`.
 
 ```bash

@@ -70,6 +70,8 @@ texture under them. Six rounds of shader work had moved it by nothing.
 - **Merge it.** One mesh per 16 m block. Ours draws to 46 m and fades over the
   last third, so nothing pops.
 
+[`bevy_meadow`](../bevy_meadow/) does all of this for you, on any ground mesh.
+
 **Nothing sits on the ground. It sits in it.** Sink rocks and trunks a little,
 crowd grass against them, darken the line where they meet. A clean edge there
 reads as a sticker.

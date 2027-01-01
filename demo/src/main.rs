@@ -1,10 +1,11 @@
-//! Two demos in one program: `page=pops` (effects and sound) and `page=yard`
-//! (weathered boxes).
+//! The demos in one program: `page=pops` (effects and sound), `page=yard`
+//! (weathered boxes) and `page=field` (grass).
 //!
 //! What they do is set by [`Knobs`]: from the address (`?page=yard&snow=1`),
 //! or from the command line on the desktop, and after that by the page's own
 //! buttons.
 
+mod field;
 mod pops;
 mod yard;
 
@@ -94,10 +95,10 @@ fn main() {
     #[cfg(not(target_arch = "wasm32"))]
     let all = std::env::args().skip(1).collect::<Vec<_>>().join("&");
     let mut knobs = Knobs::default();
-    let mut yard = false;
+    let mut page = String::new();
     for kv in all.trim_start_matches('?').split('&') {
         match kv.split_once('=') {
-            Some(("page", v)) => yard = v == "yard",
+            Some(("page", v)) => page = v.into(),
             Some((k, v)) => {
                 if let Ok(v) = v.parse() {
                     knobs.set(k, v);
@@ -127,10 +128,10 @@ fn main() {
     .insert_resource(knobs)
     .add_systems(PreUpdate, asked)
     .add_systems(Update, widen);
-    if yard {
-        yard::plugin(&mut app);
-    } else {
-        pops::plugin(&mut app);
+    match page.as_str() {
+        "yard" => yard::plugin(&mut app),
+        "field" => field::plugin(&mut app),
+        _ => pops::plugin(&mut app),
     }
     #[cfg(feature = "shot")]
     app.add_systems(Update, shot);

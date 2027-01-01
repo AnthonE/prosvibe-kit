@@ -43,6 +43,7 @@
 <header>
   <nav>
     <a href="?page=pops" id="to-pops">Effects</a>
+    <a href="?page=field" id="to-field">Grass</a>
     <a href="?page=yard" id="to-yard">Weathering</a>
   </nav>
   <a id="code" href="https://github.com/AnthonE/prosvibe-kit">Get the code</a>
@@ -54,7 +55,7 @@
 
   const $ = (id) => document.getElementById(id);
   const query = new URLSearchParams(location.search);
-  const page = query.get('page') === 'yard' ? 'yard' : 'pops';
+  const page = ['yard', 'field'].find((p) => p === query.get('page')) ?? 'pops';
   $(`to-${page}`).setAttribute('aria-current', 'page');
   document.body.classList.toggle('bare', query.has('bare'));
 
@@ -98,6 +99,15 @@
       return [
         row(...effects.all),
         row(toggle('Slow every frame', num('stall', 0) > 0, (on) => set('stall', on ? 150 : 0)), say),
+      ];
+    },
+    field() {
+      const kinds = choice(['Meadow', 'Lawn', 'Savanna'], num('kind', 0), (i) => set('kind', i));
+      const wind = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: num('wind', 0.4) });
+      wind.oninput = () => set('wind', Number(wind.value));
+      return [
+        row(...kinds.all, toggle('More flowers', false, (on) => set('flowers', on ? 0.25 : 0.05)), el('label', {}, 'Wind', wind)),
+        row(el('p', { id: 'say', textContent: 'Click or tap the ground for a blast. Drag to look round. One component on the ground, no textures.' })),
       ];
     },
     yard() {

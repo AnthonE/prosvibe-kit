@@ -1,0 +1,20 @@
+[package]
+name = "bevy_meadow"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/AnthonE/prosvibe-kit"
+description = "Add one component to your ground and grass grows on it: wind, flowers, footprints and blasts. No textures to ship, runs on WebGL2."
+readme = "README.md"
+keywords = ["bevy", "grass", "foliage", "shader", "gamedev"]
+categories = ["game-development", "graphics"]
+
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+[dependencies]
+bevy = { version = "0.20", default-features = false, features = ["bevy_pbr"] }
+
+[dev-dependencies]
+bevy = { version = "0.20", default-features = false, features = ["default_app", "3d_bevy_render"] }

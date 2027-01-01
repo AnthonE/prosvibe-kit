@@ -1200,6 +1200,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_meadow"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
 name = "bevy_mesh"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2357,6 +2364,7 @@ name = "demo"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "bevy_meadow",
  "bevy_popfx",
  "bevy_weathered",
  "bevy_worklet_audio",

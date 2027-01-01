@@ -20,7 +20,7 @@ struct Slides;
 
 /// The camera, going round what it looks at.
 #[derive(Component)]
-struct Orbit {
+pub struct Orbit {
     look: Vec3,
     far: f32,
     turn: f32,
@@ -28,7 +28,7 @@ struct Orbit {
 }
 
 impl Orbit {
-    fn from(eye: Vec3, look: Vec3) -> Self {
+    pub fn from(eye: Vec3, look: Vec3) -> Self {
         let d = eye - look;
         Self {
             look,
@@ -38,7 +38,7 @@ impl Orbit {
         }
     }
 
-    fn place(&self) -> Transform {
+    pub fn place(&self) -> Transform {
         let way = Quat::from_rotation_y(self.turn) * Quat::from_rotation_x(-self.tilt) * Vec3::Z;
         Transform::from_translation(self.look + way * self.far).looking_at(self.look, Vec3::Y)
     }
@@ -248,7 +248,7 @@ fn dress(
 }
 
 /// Drag to look round, with a mouse or one finger.
-fn look(
+pub fn look(
     buttons: Res<ButtonInput<MouseButton>>,
     mouse: Res<AccumulatedMouseMotion>,
     touches: Res<Touches>,
