@@ -8,17 +8,26 @@ cd "$(dirname "$0")/.."
 t=${CARGO_TARGET_DIR:-target}
 profile=web
 [[ -n ${FAST:-} ]] && profile=release
-cargo build --profile $profile --target wasm32-unknown-unknown -p demo --features "${FEATURES:-}"
-rm -rf "$t/web" "$t/web-build" && mkdir -p "$t/web"
-wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section \
-  --out-dir "$t/web-build" --out-name demo "$t/wasm32-unknown-unknown/$profile/demo.wasm"
-wasm=$t/web-build/demo_bg.wasm
-# No wasm-opt: it took 0.1% off the download, and Ubuntu's (108) breaks the
-# module's function table.
-# Gzipped here and unpacked by the page (index.html).
-gzip -9 -n -c "$wasm" > "$t/web/demo.wasm.bin"
-cp -r "$t/web-build/demo.js" "$t/web-build/snippets" demo/web/. "$t/web/"
-mkdir "$t/web/assets" && cp demo/assets/*.wav "$t/web/assets/"
+rm -rf "$t/web" && mkdir -p "$t/web"
+# One program for the UI page and one for all the others.
+for name in demo hud; do
+  features=${FEATURES:-}
+  [[ $name == hud ]] && features=hud
+  cargo build --profile $profile --target wasm32-unknown-unknown -p demo --features "$features"
+  rm -rf "$t/web-build"
+  wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section \
+    --out-dir "$t/web-build" --out-name $name "$t/wasm32-unknown-unknown/$profile/demo.wasm"
+  wasm=$t/web-build/${name}_bg.wasm
+  # No wasm-opt: it took 0.1% off the download, and Ubuntu's (108) breaks the
+  # module's function table.
+  # Gzipped here and unpacked by the page (index.html).
+  gzip -9 -n -c "$wasm" > "$t/web/$name.wasm.bin"
+  cp "$t/web-build/$name.js" "$t/web/"
+  [[ ! -d $t/web-build/snippets ]] || cp -r "$t/web-build/snippets" "$t/web/"
+  echo "$name: $(stat -c %s "$wasm") bytes, $(stat -c %s "$t/web/$name.wasm.bin") to download"
+done
+cp -r demo/web/. "$t/web/"
+mkdir "$t/web/assets" && cp demo/assets/* "$t/web/assets/"
 # The sounds: the page plays the mp3s, and there is a zip of each to take away.
 mkdir "$t/web/sounds" && cp -r sounds/mp3 sounds/sounds.json "$t/web/sounds/"
 for f in ogg mp3; do
@@ -33,5 +42,4 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
         z.write(p, pathlib.Path("sounds", p.relative_to("sounds/" + fmt)))
 PY
 done
-echo "the module: $(stat -c %s "$wasm") bytes, $(stat -c %s "$t/web/demo.wasm.bin") to download"
 du -sh "$t/web"

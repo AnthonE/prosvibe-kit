@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>prosvibe-kit: effects, sound and weathered boxes for Bevy</title>
+<title>prosvibe-kit: effects, sound, grass and UI for Bevy</title>
 <meta name="description" content="Try the Bevy plugins in your browser: explosions in one line, sound that doesn't cut out, and plain boxes that look like concrete.">
 <meta property="og:title" content="prosvibe-kit">
 <meta property="og:description" content="Three Bevy plugins you can try in your browser, and a guide to making a 3D game look good on everything.">
@@ -45,6 +45,7 @@
     <a href="?page=pops" id="to-pops">Effects</a>
     <a href="?page=field" id="to-field">Grass</a>
     <a href="?page=yard" id="to-yard">Weathering</a>
+    <a href="?page=hud" id="to-hud">UI</a>
     <a href="sounds.html">Sounds</a>
   </nav>
   <a id="code" href="https://github.com/AnthonE/prosvibe-kit">Get the code</a>
@@ -52,11 +53,12 @@
 <div id="panel" hidden></div>
 <div id="load" role="status"><span id="load-say">Loading</span><progress id="bar" max="1"></progress></div>
 <script type="module">
-  import init, { set, status } from './demo.js';
-
   const $ = (id) => document.getElementById(id);
   const query = new URLSearchParams(location.search);
-  const page = ['yard', 'field'].find((p) => p === query.get('page')) ?? 'pops';
+  const page = ['yard', 'field', 'hud'].find((p) => p === query.get('page')) ?? 'pops';
+  // The UI page's program is its own, the others share one.
+  const program = page === 'hud' ? 'hud' : 'demo';
+  const { default: init, set, status } = await import(`./${program}.js`);
   $(`to-${page}`).setAttribute('aria-current', 'page');
   document.body.classList.toggle('bare', query.has('bare'));
 
@@ -113,6 +115,19 @@
         row(el('p', { id: 'say', textContent: 'Click or tap the ground for a blast. Drag to look round. One component on the ground, no textures.' })),
       ];
     },
+    hud() {
+      const skins = choice(['Forge', 'Frost', 'Neon', 'Candy'], num('skin', 0), (i) => set('skin', i));
+      // The game's own UI keeps clear of the page's.
+      const clear = () => {
+        set('head', document.querySelector('header').offsetHeight);
+        set('foot', $('panel').offsetHeight + 6);
+      };
+      requestAnimationFrame(clear);
+      addEventListener('resize', clear);
+      return [
+        row(...skins.all, el('p', { id: 'say', textContent: matchMedia('(pointer: coarse)').matches ? 'Tap the spells. Pick a card.' : 'Press the spells, or keys 1 to 5. Pick a card.' })),
+      ];
+    },
     yard() {
       const amount = el('input', { type: 'range', min: 0, max: 2, step: 0.05, value: num('amount', 1) });
       amount.oninput = () => set('amount', Number(amount.value));
@@ -132,7 +147,7 @@
   // The module is sent gzipped as a file of its own and unpacked here, so it
   // is small from any host, whatever that compresses.
   async function module() {
-    const r = await fetch('./demo.wasm.bin');
+    const r = await fetch(`./${program}.wasm.bin`);
     if (!r.ok) throw new Error(`the download failed (${r.status})`);
     const all = Number(r.headers.get('content-length'));
     let got = 0;

@@ -928,6 +928,7 @@ dependencies = [
  "bevy_render",
  "bevy_shader",
  "bevy_shape",
+ "bevy_sprite_render",
  "bevy_transform",
  "bevy_utils",
  "bytemuck",
@@ -1070,6 +1071,7 @@ dependencies = [
  "bevy_math",
  "bevy_mesh",
  "bevy_pbr",
+ "bevy_picking",
  "bevy_platform",
  "bevy_post_process",
  "bevy_ptr",
@@ -1084,6 +1086,9 @@ dependencies = [
  "bevy_text",
  "bevy_time",
  "bevy_transform",
+ "bevy_ui",
+ "bevy_ui_render",
+ "bevy_ui_widgets",
  "bevy_utils",
  "bevy_window",
  "bevy_winit",
@@ -1308,6 +1313,13 @@ dependencies = [
  "bevy_window",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "bevy_plates"
+version = "0.1.0"
+dependencies = [
+ "bevy",
 ]
 
 [[package]]
@@ -2365,6 +2377,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "bevy_meadow",
+ "bevy_plates",
  "bevy_popfx",
  "bevy_weathered",
  "bevy_worklet_audio",

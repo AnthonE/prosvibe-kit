@@ -12,7 +12,7 @@ use crate::Knobs;
 
 /// What a thing wears when the weather is on.
 #[derive(Component)]
-struct Wears(Weathered);
+pub struct Wears(Weathered);
 
 /// The crate that slides to and fro.
 #[derive(Component)]
@@ -52,7 +52,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (dress, slide, look));
 }
 
-fn setup(
+pub fn setup(
     mut commands: Commands,
     knobs: Res<Knobs>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -225,7 +225,7 @@ fn setup(
 }
 
 /// Put the weather on, off, or otherwise when a knob moves.
-fn dress(
+pub fn dress(
     mut commands: Commands,
     knobs: Res<Knobs>,
     mut was: Local<Option<(bool, bool, f32)>>,

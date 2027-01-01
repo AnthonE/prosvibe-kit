@@ -3,7 +3,7 @@
 //   node demo/check.mjs yard [dir]    the boxes, plain and weathered
 //   node demo/check.mjs look [dir] page=field,view=1 …   any addresses, a picture each
 //   node demo/check.mjs page [dir]    the page as people get it, desktop and
-//                                     phone, its buttons pressed
+//                                     phone, its buttons pressed (ONLY=phone)
 //   node demo/check.mjs sounds [dir]  the sounds' page, and every file played
 //   node demo/check.mjs gaps [ms]     a steady hum through each audio path
 //                                     while every frame is late, and how much
@@ -128,6 +128,7 @@ if (what === 'gaps') {
   const ok = (good, what) => { console.log(good ? 'ok  ' : 'FAIL', what); if (!good) process.exitCode = 1; };
   const wait = (page, f) => page.waitForFunction(f, null, { timeout: 20000 }).then(() => true, () => false);
   for (const [name, view] of [['desktop', { viewport: { width: 1200, height: 675 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+    if (process.env.ONLY && process.env.ONLY !== name) continue;
     const tab = await browser.newContext(view);
     const page = await open('', null, false, tab);
     const { width, height } = view.viewport;
@@ -171,6 +172,36 @@ if (what === 'gaps') {
     await page.screenshot({ path: join(dir, `page-plain-${name}.png`) });
     const off = await grain(page, clip);
     ok(off < on * 0.6, `${name}: the weather comes off (wall detail ${on.toFixed(2)} → ${off.toFixed(2)})`);
+    // The game's own UI: a spell costs mana, and the button wakes with a pick.
+    await page.getByRole('link', { name: 'UI', exact: true }).click();
+    await page.waitForSelector('body[data-ready]', { timeout: 60000 });
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: join(dir, `page-hud-${name}.png`) });
+    // Held as long as a finger is, in this machine's frames.
+    const touch = await tab.newCDPSession(page);
+    const press = async (x, y) => {
+      if (name !== 'phone') return page.mouse.click(x, y, { delay: 600 });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await page.waitForTimeout(600);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const hud = () => page.evaluate(() => import('./hud.js').then((d) => JSON.parse(d.status())));
+    const at = (key) => page.evaluate((k) => import('./hud.js').then((d) => JSON.parse(d.status()).places[k]), key);
+    const boss = (await hud()).boss;
+    await press(...(await at('ice')));
+    ok(await wait(page, `import('./hud.js').then((d) => JSON.parse(d.status()).boss < ${boss} - 0.1)`), `${name}: a spell lands`);
+    const xp = await hud();
+    await press(...(await at('take')));
+    await page.waitForTimeout(1500);
+    const still = await hud();
+    await press(...(await at('card')));
+    const picked = await wait(page, `import('./hud.js').then((d) => JSON.parse(d.status()).picked === 1)`);
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: join(dir, `page-hud-picked-${name}.png`) });
+    const held = (await hud()).picked === 1;
+    await press(...(await at('take')));
+    const taken = await wait(page, `import('./hud.js').then((d) => { const s = JSON.parse(d.status()); return s.picked === -1 && s.level + s.xp > ${xp.level + xp.xp} + 0.3; })`);
+    ok(still.level === xp.level && Math.abs(still.xp - xp.xp) < 0.01 && picked && held && taken, `${name}: a card is picked, then taken, and not before`);
     await tab.close();
   }
 } else if (what === 'sounds') {

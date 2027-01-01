@@ -1,0 +1,20 @@
+[package]
+name = "bevy_plates"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/AnthonE/prosvibe-kit"
+description = "Game-style panels, buttons, health bars and cooldowns for Bevy UI, one component each. No textures, runs on WebGL2."
+readme = "README.md"
+keywords = ["bevy", "ui", "hud", "shader", "gamedev"]
+categories = ["game-development", "gui"]
+
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+[dependencies]
+bevy = { version = "0.20", default-features = false, features = ["bevy_ui_render", "bevy_ui_widgets", "bevy_picking", "ui_picking"] }
+
+[dev-dependencies]
+bevy = { version = "0.20", default-features = false, features = ["ui_bevy_render"] }

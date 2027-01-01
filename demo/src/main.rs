@@ -1,13 +1,23 @@
-//! The demos in one program: `page=pops` (effects and sound), `page=yard`
+//! The demos in one program, but for the UI, which is one of its own (`hud`, built
+//! with `--features hud`): `page=pops` (effects and sound), `page=yard`
 //! (weathered boxes) and `page=field` (grass).
 //!
 //! What they do is set by [`Knobs`]: from the address (`?page=yard&snow=1`),
 //! or from the command line on the desktop, and after that by the page's own
 //! buttons.
 
+#[cfg(not(feature = "hud"))]
 mod field;
+#[cfg(feature = "hud")]
+mod hud;
+#[cfg(not(feature = "hud"))]
 mod pops;
+#[cfg_attr(feature = "hud", allow(dead_code))]
 mod yard;
+
+// The other pages' plugins, which the UI page's program doesn't use.
+#[cfg(feature = "hud")]
+use {bevy_meadow as _, bevy_popfx as _, bevy_worklet_audio as _};
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -95,9 +105,11 @@ fn main() {
     #[cfg(not(target_arch = "wasm32"))]
     let all = std::env::args().skip(1).collect::<Vec<_>>().join("&");
     let mut knobs = Knobs::default();
+    #[cfg(not(feature = "hud"))]
     let mut page = String::new();
     for kv in all.trim_start_matches('?').split('&') {
         match kv.split_once('=') {
+            #[cfg(not(feature = "hud"))]
             Some(("page", v)) => page = v.into(),
             Some((k, v)) => {
                 if let Ok(v) = v.parse() {
@@ -128,6 +140,9 @@ fn main() {
     .insert_resource(knobs)
     .add_systems(PreUpdate, asked)
     .add_systems(Update, widen);
+    #[cfg(feature = "hud")]
+    hud::plugin(&mut app);
+    #[cfg(not(feature = "hud"))]
     match page.as_str() {
         "yard" => yard::plugin(&mut app),
         "field" => field::plugin(&mut app),
