@@ -66,6 +66,10 @@ commands.spawn((WorldAssetRoot(house), WeatheredScene(Weathered::concrete())));
 `house` is a glTF's scene. Every mesh in it gets the weather, over its own textures. It is a quick way to
 make two asset packs look like one game.
 
+It shows most on big, flat things: walls, buildings, vehicles. On a helmet or a
+gun it is a light film of dust, unless you turn `amount` up, draw it finer with
+`scaled(0.3)`, or let it snow.
+
 ## Good to know
 
 - Sizes are life-size in metres.
