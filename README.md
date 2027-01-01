@@ -22,14 +22,19 @@ bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
 
 ## Try them
 
-Two pages: effects and sound, and `yard.html`, where space takes the weather
-off. You need the `wasm32-unknown-unknown` target and
-`wasm-bindgen-cli` at the version in `Cargo.lock`.
+The demo page has every effect, the sound and the weathered boxes, on a
+computer or a phone. To run it yourself you need the `wasm32-unknown-unknown`
+target and `wasm-bindgen-cli` at the version in `Cargo.lock`.
 
 ```bash
-demo/build_web.sh
+FAST=1 demo/build_web.sh
 python3 -m http.server -d target/web
 ```
+
+Without `FAST=1` it takes longer and comes out smaller, for a host. The
+`target/web` folder is the whole site: any static host will do. To put it on
+GitHub Pages, set Settings > Pages > Source to **GitHub Actions**, then run the
+`demo` workflow.
 
 ## In a game jam
 

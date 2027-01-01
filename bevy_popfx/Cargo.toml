@@ -10,4 +10,4 @@ keywords = ["bevy", "particles", "vfx", "wasm", "gamedev"]
 categories = ["game-development", "graphics"]
 
 [dependencies]
-bevy = { version = "0.20", default-features = false, features = ["3d_bevy_render"] }
+bevy = { version = "0.20", default-features = false, features = ["bevy_pbr"] }

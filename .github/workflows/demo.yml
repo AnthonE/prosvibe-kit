@@ -1,0 +1,52 @@
+# The demo's page on GitHub Pages. Run it by hand when the demo should change.
+#
+# Once, first: Settings > Pages > Build and deployment > Source: GitHub Actions.
+name: demo
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Put it online (off, it is only built and checked)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: demo
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: wasm-bindgen and wasm-opt
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq binaryen
+          v=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep -oP 'version = "\K[^"]+')
+          cargo install wasm-bindgen-cli --version "$v" --locked
+      - run: demo/build_web.sh
+      - name: The page in a browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node demo/check.mjs page target/page
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/web
+  deploy:
+    if: inputs.deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

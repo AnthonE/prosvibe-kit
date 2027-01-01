@@ -928,7 +928,6 @@ dependencies = [
  "bevy_render",
  "bevy_shader",
  "bevy_shape",
- "bevy_sprite_render",
  "bevy_transform",
  "bevy_utils",
  "bytemuck",
@@ -1085,8 +1084,6 @@ dependencies = [
  "bevy_text",
  "bevy_time",
  "bevy_transform",
- "bevy_ui",
- "bevy_ui_render",
  "bevy_utils",
  "bevy_window",
  "bevy_winit",
@@ -2363,6 +2360,7 @@ dependencies = [
  "bevy_popfx",
  "bevy_weathered",
  "bevy_worklet_audio",
+ "wasm-bindgen",
  "web-sys",
 ]
 

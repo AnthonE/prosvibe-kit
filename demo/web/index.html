@@ -1,12 +1,158 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Popfx and worklet audio</title>
-<style>html,body{margin:0;height:100%;background:#0f1219;overflow:hidden}canvas{display:block;outline:none}</style>
-<canvas id="game"></canvas>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>prosvibe-kit: effects, sound and weathered boxes for Bevy</title>
+<meta name="description" content="Try the Bevy plugins in your browser: explosions in one line, sound that doesn't cut out, and plain boxes that look like concrete.">
+<meta property="og:title" content="prosvibe-kit">
+<meta property="og:description" content="Three Bevy plugins you can try in your browser, and a guide to making a 3D game look good on everything.">
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --ink: #eef1f5; --dim: #aab3c0; --panel: rgb(15 18 25 / .82); --line: rgb(255 255 255 / .16); --hot: #ffb454; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1219; color: var(--ink); font: 15px/1.4 system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; outline: none; touch-action: none; }
+  header, #panel { position: fixed; left: 0; right: 0; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+  header > *, #panel > * { pointer-events: auto; }
+  header { top: 0; padding: max(12px, env(safe-area-inset-top)) 14px 12px; }
+  nav { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  a { color: inherit; }
+  nav a, #code { white-space: nowrap; }
+  nav a { padding: 10px 14px; text-decoration: none; color: var(--dim); }
+  nav a[aria-current] { color: var(--ink); background: rgb(255 255 255 / .12); }
+  #code { margin-left: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; text-decoration: none; }
+  #panel { bottom: 0; padding: 12px 14px max(14px, env(safe-area-inset-bottom)); flex-direction: column; align-items: flex-start; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-width: min(100%, 760px); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row + .row { margin-top: 10px; }
+  button { font: inherit; color: var(--ink); background: rgb(255 255 255 / .08); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+  button:hover { background: rgb(255 255 255 / .16); }
+  button[aria-pressed=true] { background: var(--hot); border-color: var(--hot); color: #1a1206; }
+  :focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  label { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { width: 160px; accent-color: var(--hot); }
+  #say { color: var(--dim); margin: 0; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; padding: 24px; background: #0f1219; }
+  #load[hidden] { display: none; }
+  progress { width: min(300px, 70vw); accent-color: var(--hot); }
+  .bare header, .bare #panel { display: none; }
+  @media (max-width: 560px) { nav a, #code { padding: 10px; font-size: 14px; } .box { width: 100%; } button { padding: 6px 10px; } }
+</style>
+<div id="stage"><canvas id="game"></canvas></div>
+<header>
+  <nav>
+    <a href="?page=pops" id="to-pops">Effects</a>
+    <a href="?page=yard" id="to-yard">Weathering</a>
+  </nav>
+  <a id="code" href="https://github.com/AnthonE/prosvibe-kit">Get the code</a>
+</header>
+<div id="panel" hidden></div>
+<div id="load" role="status"><span id="load-say">Loading</span><progress id="bar" max="1"></progress></div>
 <script type="module">
-  import init from './demo.js';
-  init().catch((e) => { if (!String(e).includes('Using exceptions for control flow')) throw e; });
+  import init, { set, status } from './demo.js';
+
+  const $ = (id) => document.getElementById(id);
+  const query = new URLSearchParams(location.search);
+  const page = query.get('page') === 'yard' ? 'yard' : 'pops';
+  $(`to-${page}`).setAttribute('aria-current', 'page');
+  document.body.classList.toggle('bare', query.has('bare'));
+
+  const el = (tag, props = {}, ...kids) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...kids);
+    return e;
+  };
+  // A button that is on or off.
+  const toggle = (text, on, act) => {
+    const b = el('button', { type: 'button', textContent: text });
+    const show = () => b.setAttribute('aria-pressed', on);
+    b.onclick = () => { on = !on; show(); act(on); };
+    show();
+    return b;
+  };
+  // Buttons of which one is on.
+  const choice = (names, at, act) => {
+    const all = names.map((n, i) => el('button', { type: 'button', textContent: n, onclick: () => { show(i); act(i); } }));
+    const show = (i) => all.forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    show(at);
+    return { all, show };
+  };
+  const row = (...kids) => el('div', { className: 'row' }, ...kids);
+  const num = (name, without) => Number(query.get(name) ?? without);
+
+  const pages = {
+    pops() {
+      const names = ['Sparks', 'Dust', 'Plume', 'Muzzle', 'Explosion', 'Splash', 'Blood', 'Leaves', 'Pickup', 'Magic', 'Fire', 'Smoke'];
+      const first = num('effect', 4);
+      set('effect', first);
+      const effects = choice(names, first, (i) => set('effect', i));
+      const say = el('p', { id: 'say' });
+      setInterval(() => {
+        let s;
+        try { s = JSON.parse(status()); } catch { return; }
+        if (query.has('auto')) effects.show(s.effect);
+        const text = `${s.sound ? 'Click or tap the ground.' : 'Click or tap the ground. Sound starts then too.'} ${s.particles} particles, 2 draw calls.`;
+        if (say.textContent !== text) say.textContent = text;
+      }, 250);
+      return [
+        row(...effects.all),
+        row(toggle('Slow every frame', num('stall', 0) > 0, (on) => set('stall', on ? 150 : 0)), say),
+      ];
+    },
+    yard() {
+      const amount = el('input', { type: 'range', min: 0, max: 2, step: 0.05, value: num('amount', 1) });
+      amount.oninput = () => set('amount', Number(amount.value));
+      return [
+        row(
+          toggle('Weathered', num('plain', 0) === 0, (on) => set('plain', on ? 0 : 1)),
+          toggle('Snow', num('snow', 0) > 0, (on) => set('snow', on ? 1 : 0)),
+          el('label', {}, 'Wear', amount),
+        ),
+        row(el('p', { id: 'say', textContent: 'Drag to look round. Every surface is a flat colour and one component, with no textures.' })),
+      ];
+    },
+  };
+
+  const stop = (text) => { $('load').hidden = false; $('bar').hidden = true; $('load-say').textContent = text; };
+
+  // The module is sent gzipped as a file of its own and unpacked here, so it
+  // is small from any host, whatever that compresses.
+  async function module() {
+    const r = await fetch('./demo.wasm.bin');
+    if (!r.ok) throw new Error(`the download failed (${r.status})`);
+    const all = Number(r.headers.get('content-length'));
+    let got = 0;
+    const count = new TransformStream({
+      transform(part, out) {
+        got += part.length;
+        if (all) $('bar').value = Math.min(got / all, 1);
+        out.enqueue(part);
+      },
+      flush() { $('bar').removeAttribute('value'); $('load-say').textContent = 'Starting'; },
+    });
+    const wasm = r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'));
+    return new Response(wasm, { headers: { 'content-type': 'application/wasm' } });
+  }
+
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) stop('This browser has no WebGL2, which the demo draws with.');
+  else if (!('DecompressionStream' in window)) stop('This browser is too old for the demo. A newer one will run it.');
+  else {
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    try {
+      await init({ module_or_path: module() });
+    } catch (e) {
+      // How Bevy hands the page back to the browser.
+      if (!String(e).includes('Using exceptions for control flow')) {
+        stop(`The demo did not start: ${e.message ?? e}`);
+        throw e;
+      }
+    }
+    $('panel').replaceChildren(el('div', { className: 'box' }, ...pages[page]()));
+    $('panel').hidden = false;
+    $('load').hidden = true;
+    document.body.dataset.ready = '';
+  }
 </script>
 </html>

@@ -650,6 +650,10 @@ fn dress(
                 })
             });
         made.0.insert(key, handle.id());
+        // A look that is changed every frame leaves a trail of them.
+        if made.0.len() > 2 * weathered.len() + 64 {
+            made.0.retain(|_, m| weathered.contains(*m));
+        }
         let mut e = commands.entity(e);
         e.remove::<MeshMaterial3d<StandardMaterial>>()
             .insert((MeshMaterial3d(handle), Dressed { base: base.clone() }));

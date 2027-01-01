@@ -1,26 +1,14 @@
-//! A yard of plain boxes wearing `bevy_weathered`. Space takes it off and
-//! puts it on.
+//! A yard of plain boxes wearing `bevy_weathered`. Drag to look round.
 //!
-//! The page's options: `?plain=1` starts without it, `?view=1` and `?view=2`
-//! stand closer, `?snow=1` is winter. On the desktop they are arguments, and
-//! `deferred=1` draws it that way; `shot=1` saves yard.png and quits.
+//! Knobs: `plain=1` takes the weather off, `amount` is how worn (1 as made),
+//! `snow=1` is winter, `view=1` and `view=2` stand closer, `deferred=1` draws
+//! it that way.
 
+use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
 use bevy_weathered::{Edges, Weathered, WeatheredPlugin};
 
-fn opt(name: &str) -> f32 {
-    #[cfg(target_arch = "wasm32")]
-    let all = web_sys::window()
-        .and_then(|w| w.location().search().ok())
-        .unwrap_or_default();
-    #[cfg(not(target_arch = "wasm32"))]
-    let all = std::env::args().skip(1).collect::<Vec<_>>().join("&");
-    all.trim_start_matches('?')
-        .split('&')
-        .find_map(|kv| kv.split_once('=').filter(|(k, _)| *k == name))
-        .and_then(|(_, v)| v.parse().ok())
-        .unwrap_or(0.0)
-}
+use crate::Knobs;
 
 /// What a thing wears when the weather is on.
 #[derive(Component)]
@@ -30,56 +18,62 @@ struct Wears(Weathered);
 #[derive(Component)]
 struct Slides;
 
-#[derive(Resource)]
-struct On(bool);
+/// The camera, going round what it looks at.
+#[derive(Component)]
+struct Orbit {
+    look: Vec3,
+    far: f32,
+    turn: f32,
+    tilt: f32,
+}
 
-fn main() {
-    App::new()
-        .add_plugins((
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "Weathered".into(),
-                        canvas: Some("#game".into()),
-                        fit_canvas_to_parent: true,
-                        ..default()
-                    }),
-                    ..default()
-                })
-                .set(AssetPlugin {
-                    meta_check: bevy::asset::AssetMetaCheck::Never,
-                    ..default()
-                }),
-            WeatheredPlugin,
-        ))
+impl Orbit {
+    fn from(eye: Vec3, look: Vec3) -> Self {
+        let d = eye - look;
+        Self {
+            look,
+            far: d.length(),
+            turn: d.x.atan2(d.z),
+            tilt: (d.y / d.length()).asin(),
+        }
+    }
+
+    fn place(&self) -> Transform {
+        let way = Quat::from_rotation_y(self.turn) * Quat::from_rotation_x(-self.tilt) * Vec3::Z;
+        Transform::from_translation(self.look + way * self.far).looking_at(self.look, Vec3::Y)
+    }
+}
+
+pub fn plugin(app: &mut App) {
+    app.add_plugins(WeatheredPlugin)
         .insert_resource(ClearColor(Color::srgb(0.62, 0.71, 0.8)))
         .insert_resource(bevy::pbr::DefaultOpaqueRendererMethod::forward())
-        .insert_resource(On(opt("plain") == 0.0))
         .add_systems(Startup, setup)
-        .add_systems(Update, (toggle, slide, shot))
-        .run();
+        .add_systems(Update, (dress, slide, look));
 }
 
 fn setup(
     mut commands: Commands,
+    knobs: Res<Knobs>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let (eye, look) = match opt("view") as u8 {
+    let (eye, look) = match knobs.get("view") as u8 {
         1 => (Vec3::new(-3.2, 1.6, 3.4), Vec3::new(-5.0, 1.2, -1.5)),
         2 => (Vec3::new(3.4, 1.6, 4.4), Vec3::new(4.4, 0.9, 0.0)),
         _ => (Vec3::new(0.0, 2.3, 10.5), Vec3::new(0.0, 1.5, -1.0)),
     };
     let mut eye_is = commands.spawn((
         Camera3d::default(),
-        Transform::from_translation(eye).looking_at(look, Vec3::Y),
+        Orbit::from(eye, look).place(),
+        Orbit::from(eye, look),
         AmbientLight {
             color: Color::srgb(0.75, 0.84, 1.0),
             brightness: 420.0,
             ..default()
         },
     ));
-    if opt("deferred") > 0.0 {
+    if knobs.on("deferred") {
         eye_is.insert((
             bevy::core_pipeline::prepass::DepthPrepass,
             bevy::core_pipeline::prepass::DeferredPrepass,
@@ -103,7 +97,6 @@ fn setup(
         Transform::from_xyz(-5.0, 6.5, 7.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 
-    let snow = opt("snow") > 0.0;
     let mut paint = |r, g, b, metallic, rough| {
         materials.add(StandardMaterial {
             base_color: Color::srgb(r, g, b),
@@ -123,7 +116,6 @@ fn setup(
     let soil = paint(0.36, 0.33, 0.27, 0.0, 1.0);
 
     let mut put = |mesh: Mesh, m: &Handle<StandardMaterial>, at: Transform, w: Weathered| {
-        let w = if snow { w.snowy() } else { w };
         commands
             .spawn((
                 Mesh3d(meshes.add(mesh)),
@@ -232,45 +224,54 @@ fn setup(
     commands.entity(slider).insert(Slides);
 }
 
-/// Put the weather on, or take it off.
-fn toggle(
+/// Put the weather on, off, or otherwise when a knob moves.
+fn dress(
     mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
-    mouse: Res<ButtonInput<MouseButton>>,
-    mut on: ResMut<On>,
+    knobs: Res<Knobs>,
+    mut was: Local<Option<(bool, bool, f32)>>,
     q: Query<(Entity, &Wears)>,
 ) {
-    if keys.just_pressed(KeyCode::Space) || mouse.just_pressed(MouseButton::Left) {
-        on.0 = !on.0;
-    } else if !on.is_added() {
+    let now = (knobs.on("plain"), knobs.on("snow"), knobs.or("amount", 1.0));
+    if *was == Some(now) || q.is_empty() {
         return;
     }
+    *was = Some(now);
+    let (plain, snow, amount) = now;
     for (e, w) in &q {
-        if on.0 {
-            commands.entity(e).insert(w.0);
-        } else {
+        if plain {
             commands.entity(e).remove::<Weathered>();
+            continue;
         }
+        let w = w.0.amount(amount);
+        commands.entity(e).insert(if snow { w.snowy() } else { w });
     }
+}
+
+/// Drag to look round, with a mouse or one finger.
+fn look(
+    buttons: Res<ButtonInput<MouseButton>>,
+    mouse: Res<AccumulatedMouseMotion>,
+    touches: Res<Touches>,
+    mut cam: Single<(&mut Orbit, &mut Transform)>,
+) {
+    let mut drag = Vec2::ZERO;
+    if buttons.pressed(MouseButton::Left) {
+        drag += mouse.delta;
+    }
+    if let Some(t) = touches.iter().next() {
+        drag += t.delta();
+    }
+    if drag == Vec2::ZERO {
+        return;
+    }
+    let (orbit, at) = &mut *cam;
+    orbit.turn = (orbit.turn - drag.x * 0.005).clamp(-1.3, 1.3);
+    orbit.tilt = (orbit.tilt + drag.y * 0.005).clamp(0.03, 1.2);
+    **at = orbit.place();
 }
 
 fn slide(time: Res<Time>, mut q: Query<&mut Transform, With<Slides>>) {
     for mut t in &mut q {
         t.translation.x = (time.elapsed_secs() * 0.4).sin() * 1.2;
-    }
-}
-
-fn shot(mut commands: Commands, mut frame: Local<u32>, mut exit: MessageWriter<AppExit>) {
-    if opt("shot") == 0.0 {
-        return;
-    }
-    *frame += 1;
-    if *frame == 120 {
-        use bevy::render::view::screenshot::{save_to_disk, Screenshot};
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk("yard.png"));
-    } else if *frame == 160 {
-        exit.write(AppExit::Success);
     }
 }

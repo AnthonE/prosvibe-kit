@@ -4,17 +4,25 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-default-run = "demo"
+
+[features]
+# Bevy's own audio beside ours, for `check.mjs gaps`.
+compare = ["bevy/bevy_audio", "bevy/wav"]
+# A test that draws without a screen on the desktop.
+shot = ["bevy/png"]
 
 [dependencies]
 bevy_popfx = { path = "../bevy_popfx" }
 bevy_weathered = { path = "../bevy_weathered" }
 bevy_worklet_audio = { path = "../bevy_worklet_audio" }
-bevy = { version = "0.20", default-features = false, features = ["default_app", "std", "bevy_winit", "3d_api", "3d_bevy_render", "ui_api", "ui_bevy_render", "default_font", "bevy_audio", "wav"] }
+# What the pages draw with and nothing else: no UI, text, glTF or gizmos. It
+# is a download.
+bevy = { version = "0.20", default-features = false, features = ["std", "async_executor", "bevy_asset", "bevy_log", "bevy_winit", "bevy_pbr", "tonemapping_luts", "ktx2", "zstd_rust"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 bevy = { version = "0.20", default-features = false, features = ["x11", "multi_threaded"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 bevy = { version = "0.20", default-features = false, features = ["webgl2", "web"] }
+wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["Window", "Location", "Performance"] }

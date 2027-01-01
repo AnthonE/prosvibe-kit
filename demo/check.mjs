@@ -1,10 +1,12 @@
 // The demo in a real browser (Playwright's Chromium, WebGL2):
 //   node demo/check.mjs shots [dir]   one picture of every effect
 //   node demo/check.mjs yard [dir]    the boxes, plain and weathered
-//   node demo/check.mjs gaps          a steady hum through each audio path
+//   node demo/check.mjs page [dir]    the page as people get it, desktop and
+//                                     phone, its buttons pressed
+//   node demo/check.mjs gaps [ms]     a steady hum through each audio path
 //                                     while every frame is late, and how much
-//                                     of it was silence
-// Build the page first: demo/build_web.sh
+//                                     of it was silence (FEATURES=compare)
+// Build the page first: demo/build_web.sh. WEB= is another folder of it.
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -62,13 +64,13 @@ const TAP = () => {
 };
 
 const browser = await chromium.launch();
-async function open(query, size, tap) {
-  const page = await browser.newPage({ viewport: size });
+async function open(query, size, tap, from = browser) {
+  const page = await from.newPage(size ? { viewport: size } : undefined);
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`  [${m.type()}] ${m.text().slice(0, 300)}`); });
   page.on('pageerror', (e) => { if (!String(e).includes('control flow')) { console.log('  [page]', String(e).slice(0, 300)); process.exitCode = 1; } });
   if (tap) await page.addInitScript(TAP);
   await page.goto(base + query);
-  await page.waitForSelector('canvas[width]');
+  await page.waitForSelector('body[data-ready]', { timeout: 60000 });
   await page.waitForTimeout(4000);
   return page;
 }
@@ -94,13 +96,52 @@ if (what === 'gaps') {
   const only = process.argv[3];
   for (const stall of only ? [+only] : [0, 60, 150]) {
     for (const [name, q] of [['bevy_audio', '&bevy_audio=1'], ['bevy_worklet_audio', '']]) {
-      console.log(`${stall} ms stall`, name.padEnd(19), JSON.stringify(await gaps(`?stall=${stall}${q}`)));
+      console.log(`${stall} ms stall`, name.padEnd(19), JSON.stringify(await gaps(`?bare&stall=${stall}${q}`)));
     }
+  }
+} else if (what === 'page') {
+  await mkdir(dir, { recursive: true });
+  const ok = (good, what) => { console.log(good ? 'ok  ' : 'FAIL', what); if (!good) process.exitCode = 1; };
+  const wait = (page, f) => page.waitForFunction(f, null, { timeout: 20000 }).then(() => true, () => false);
+  for (const [name, view] of [['desktop', { viewport: { width: 1200, height: 675 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+    const tab = await browser.newContext(view);
+    const page = await open('', null, false, tab);
+    const { width, height } = view.viewport;
+    const hit = () => (name === 'phone' ? page.touchscreen.tap(width / 2, height * 0.55) : page.mouse.click(width / 2, height * 0.6));
+    await page.getByRole('button', { name: 'Magic' }).click();
+    const before = await page.evaluate(() => import('./demo.js').then((d) => JSON.parse(d.status()).particles));
+    await hit();
+    ok(await wait(page, `import('./demo.js').then((d) => JSON.parse(d.status()).particles > ${before} + 15)`), `${name}: a ${name === 'phone' ? 'tap' : 'click'} throws`);
+    ok(await wait(page, `import('./demo.js').then((d) => JSON.parse(d.status()).sound)`), `${name}: the sound starts`);
+    await page.screenshot({ path: join(dir, `page-pops-${name}.png`) });
+    await page.getByRole('link', { name: 'Weathering' }).click();
+    await page.waitForSelector('body[data-ready]', { timeout: 60000 });
+    await page.waitForTimeout(3000);
+    // A piece of the concrete wall, clear of all else, and how much neighbouring pixels differ there.
+    const grain = async () => page.evaluate(async (png) => {
+      const pic = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const g = new OffscreenCanvas(pic.width, pic.height).getContext('2d');
+      g.drawImage(pic, 0, 0);
+      const { data: d, width: w } = g.getImageData(0, 0, pic.width, pic.height);
+      let sum = 0;
+      // Two apart, past the dither's own step of one.
+      for (let i = 0; i < d.length - 8; i += 4) if ((i / 4) % w < w - 2) sum += Math.max(Math.abs(d[i] - d[i + 8]) - 3, 0);
+      return sum / (d.length / 4);
+    }, (await page.screenshot({ clip })).toString('base64'));
+    const clip = name === 'phone' ? { x: 170, y: 325, width: 120, height: 50 } : { x: 575, y: 200, width: 460, height: 110 };
+    await page.screenshot({ path: join(dir, `page-yard-${name}.png`) });
+    const on = await grain();
+    await page.getByRole('button', { name: 'Weathered' }).click();
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: join(dir, `page-plain-${name}.png`) });
+    const off = await grain();
+    ok(off < on * 0.6, `${name}: the weather comes off (wall detail ${on.toFixed(2)} → ${off.toFixed(2)})`);
+    await tab.close();
   }
 } else if (what === 'yard') {
   await mkdir(dir, { recursive: true });
   for (const q of (process.argv[4] ?? 'plain=1,plain=0,view=1,view=2,snow=1').split(',')) {
-    const page = await open(`yard.html?${q}`, { width: 1200, height: 675 });
+    const page = await open(`?bare&page=yard&${q}`, { width: 1200, height: 675 });
     await page.screenshot({ path: join(dir, `yard-${q.replace('=', '')}.png`) });
     await page.close();
   }
@@ -108,11 +149,10 @@ if (what === 'gaps') {
   await mkdir(dir, { recursive: true });
   // Slow motion: a software GPU draws a few frames a second, and a muzzle
   // flash lives for a twentieth of one.
-  const page = await open('?speed=0.1', { width: 800, height: 500 });
+  const page = await open('?bare&speed=0.1', { width: 800, height: 500 });
   const names = ['Sparks', 'Dust', 'Plume', 'Muzzle', 'Explosion', 'Splash', 'Blood', 'Leaves', 'Pickup', 'Magic', 'Fire', 'Smoke'];
-  const keys = [...'1234567890', 'Minus', 'Equal'];
   for (const [i, n] of names.entries()) {
-    await page.keyboard.press(keys[i]);
+    await page.evaluate((i) => import('./demo.js').then((d) => d.set('effect', i)), i);
     await page.waitForTimeout(250);
     await page.mouse.move(400, 320);
     await page.mouse.click(400, 320, { delay: 60 });
