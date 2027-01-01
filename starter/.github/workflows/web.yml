@@ -1,0 +1,40 @@
+# Your game on a web page, on every push to main.
+#
+# Once, first: on GitHub, Settings > Pages > Source: GitHub Actions. The page is
+# then at https://YOUR-NAME.github.io/YOUR-REPO/. The zip for itch.io is at the
+# foot of each run, under Artifacts.
+name: web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: web
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: ./web.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game
+          path: dist/game.zip
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/web
+      - id: pages
+        uses: actions/deploy-pages@v4

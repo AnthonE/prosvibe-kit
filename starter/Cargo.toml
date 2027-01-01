@@ -1,0 +1,54 @@
+[package]
+# Yours to change: the program, the web page's zip and the saved settings are
+# all called this.
+name = "my-game"
+version = "0.1.0"
+edition = "2021"
+
+# On its own, wherever the folder is.
+[workspace]
+
+[dependencies]
+bevy = { version = "0.20", default-features = false, features = [
+  "default_platform", # windows, keyboards, pads, browsers
+  "3d_bevy_render",   # 3D, and glTF models: assets.load("robot.glb")
+  "ui_bevy_render",
+  "tonemapping_luts",
+  "ktx2",
+  "zstd_rust",
+  "png",
+  "jpeg",
+] }
+
+# https://github.com/AnthonE/prosvibe-kit
+bevy_meadow = { git = "https://github.com/AnthonE/prosvibe-kit" }        # grass
+bevy_menus = { git = "https://github.com/AnthonE/prosvibe-kit" }         # title, pause, settings
+bevy_plates = { git = "https://github.com/AnthonE/prosvibe-kit" }        # panels and bars
+bevy_player = { git = "https://github.com/AnthonE/prosvibe-kit" }        # walking, and the camera
+bevy_popfx = { git = "https://github.com/AnthonE/prosvibe-kit" }         # dust, splashes, explosions
+bevy_weathered = { git = "https://github.com/AnthonE/prosvibe-kit" }     # stone, brick, wood
+bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" } # sound
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { version = "0.20", default-features = false, features = ["web"] }
+
+[lints.clippy]
+# A Bevy system's arguments are its queries.
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+# Your code builds fast, and everything else runs fast.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 3
+
+# Small, for the web.
+[profile.web]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
@@ -28,6 +28,9 @@ jobs:
           v=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep -oP 'version = "\K[^"]+')
           cargo install wasm-bindgen-cli --version "$v" --locked
       - run: demo/build_web.sh
+      # As it is shipped: with the kit its own Cargo.lock names.
+      - name: The starter's game, beside it
+        run: starter/web.sh && cp -r starter/dist/web target/web/starter
       - name: The page in a browser
         run: |
           npm install --no-save playwright
@@ -35,6 +38,7 @@ jobs:
           node demo/check.mjs page target/page
           node demo/check.mjs game target/page
           node demo/check.mjs sounds target/page
+          node demo/check.mjs starter target/page
       - uses: actions/upload-pages-artifact@v3
         with:
           path: target/web

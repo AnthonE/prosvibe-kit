@@ -5,6 +5,7 @@
 //   node demo/check.mjs page [dir]    the page as people get it, desktop and
 //                                     phone, its buttons pressed (ONLY=phone)
 //   node demo/check.mjs game [dir]    the small game's menus, settings and pause
+//   node demo/check.mjs starter [dir] the starter's game, at starter/ beside the page
 //   node demo/check.mjs sounds [dir]  the sounds' page, and every file played
 //   node demo/check.mjs gaps [ms]     a steady hum through each audio path
 //                                     while every frame is late, and how much
@@ -21,7 +22,7 @@ const root = process.env.WEB ?? new URL('../target/web/', import.meta.url).pathn
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const server = createServer(async (q, r) => {
   let path = new URL(q.url, 'http://x').pathname;
-  if (path === '/') path = '/index.html';
+  if (path.endsWith('/')) path += 'index.html';
   try {
     const body = await readFile(join(root, path));
     r.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' });
@@ -327,6 +328,38 @@ if (what === 'gaps') {
       await press(width - 34, 34);
       ok(await holds("s.menu === 'pause'"), `${name}: and there is a button to pause`);
     }
+    await tab.close();
+  }
+} else if (what === 'starter') {
+  await mkdir(dir, { recursive: true });
+  const ok = (good, what) => { console.log(good ? 'ok  ' : 'FAIL', what); if (!good) process.exitCode = 1; };
+  for (const [name, view] of [['desktop', { viewport: { width: 1200, height: 675 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+    if (process.env.ONLY && process.env.ONLY !== name) continue;
+    const tab = await browser.newContext(view);
+    const found = [];
+    tab.on('console', (m) => { const s = m.text().match(/spark \d of \d/); if (s) found.push(s[0]); });
+    const page = await open('starter/', null, false, tab);
+    await page.screenshot({ path: join(dir, `starter-title-${name}.png`) });
+    const fingers = await tab.newCDPSession(page);
+    const touch = (type, ...at) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y, id]) => ({ x, y, id })) });
+    if (name === 'desktop') {
+      await page.keyboard.press('Enter', { delay: 400 });
+      await page.waitForTimeout(3500);
+      await page.screenshot({ path: join(dir, `starter-play-${name}.png`) });
+      await page.keyboard.down('KeyW');
+    } else {
+      // Play is the first button, a little under the middle.
+      await touch('touchStart', [195, 410, 1]);
+      await page.waitForTimeout(700);
+      await touch('touchEnd');
+      await page.waitForTimeout(3500);
+      await touch('touchStart', [90, 600, 2]);
+      await touch('touchMove', [90, 545, 2]);
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: join(dir, `starter-play-${name}.png`) });
+    }
+    for (let i = 0; i < 80 && !found.length; i++) await page.waitForTimeout(250);
+    ok(found[0] === 'spark 1 of 8', `${name}: Play, and straight ahead is the first spark`);
     await tab.close();
   }
 } else if (what === 'sounds') {
