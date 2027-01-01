@@ -1834,6 +1834,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_weathered"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
 name = "bevy_window"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2354,6 +2361,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "bevy_popfx",
+ "bevy_weathered",
  "bevy_worklet_audio",
  "web-sys",
 ]

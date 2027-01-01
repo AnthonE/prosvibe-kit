@@ -1,5 +1,6 @@
 // The demo in a real browser (Playwright's Chromium, WebGL2):
 //   node demo/check.mjs shots [dir]   one picture of every effect
+//   node demo/check.mjs yard [dir]    the boxes, plain and weathered
 //   node demo/check.mjs gaps          a steady hum through each audio path
 //                                     while every frame is late, and how much
 //                                     of it was silence
@@ -10,7 +11,7 @@ import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const root = new URL('../target/web/', import.meta.url).pathname;
+const root = process.env.WEB ?? new URL('../target/web/', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const server = createServer(async (q, r) => {
   let path = new URL(q.url, 'http://x').pathname;
@@ -95,6 +96,13 @@ if (what === 'gaps') {
     for (const [name, q] of [['bevy_audio', '&bevy_audio=1'], ['bevy_worklet_audio', '']]) {
       console.log(`${stall} ms stall`, name.padEnd(19), JSON.stringify(await gaps(`?stall=${stall}${q}`)));
     }
+  }
+} else if (what === 'yard') {
+  await mkdir(dir, { recursive: true });
+  for (const q of (process.argv[4] ?? 'plain=1,plain=0,view=1,view=2,snow=1').split(',')) {
+    const page = await open(`yard.html?${q}`, { width: 1200, height: 675 });
+    await page.screenshot({ path: join(dir, `yard-${q.replace('=', '')}.png`) });
+    await page.close();
   }
 } else {
   await mkdir(dir, { recursive: true });

@@ -107,6 +107,8 @@ match:
 - bright chipped edges
 - dust on whatever faces up
 
+[`bevy_weathered`](../bevy_weathered/) is that shader, ready to use.
+
 **Nothing repeats where you can see it.** Turn, scale and tint every copy.
 
 **Detail is where hands and weather go.** Bolts where a plate is fastened,
@@ -385,7 +387,7 @@ A jam's worth, most gain first:
 4. Sink every object into the ground. Turn and scale every copy.
 5. A sky with clouds in it, and something standing past the edge of the map.
 6. A hit has a flash, sparks, a puff, a mark and a sound.
-7. The weathering shader on anything that is a box.
+7. [Weather](../bevy_weathered/) on anything that is a box.
 8. Resolution at 70% as a setting, with the interface left sharp.
 9. Play it on the worst machine you can borrow.
 

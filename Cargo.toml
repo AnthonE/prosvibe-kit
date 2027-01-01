@@ -1,12 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["bevy_popfx", "bevy_worklet_audio", "mixer-wasm", "demo"]
+members = ["bevy_popfx", "bevy_worklet_audio", "bevy_weathered", "mixer-wasm", "demo"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/AnthonE/prosvibe-kit"
 
 [profile.dev.package."*"]
 opt-level = 2
