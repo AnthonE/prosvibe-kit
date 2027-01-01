@@ -172,7 +172,11 @@ fn blade(uv: vec2<f32>, at: vec3<f32>) -> vec4<f32> {
 @if(!PREPASS_PIPELINE)
 @fragment
 fn fragment(in: VertexOutput) -> FragmentOutput {
-    let c = blade(in.uv, in.world_position.xyz);
+    var c = blade(in.uv, in.world_position.xyz);
+    // Depth already laid is laid for the whole pixel: cover the same, or what
+    // is behind the grass shows round every blade.
+@if(DEPTH_PREPASS)
+    c.a = step(0.5, c.a);
     // Every face lit as the front: a card's normal is its tuft's, the same
     // from either side.
     var pbr_input = pbr_input_from_standard_material(in, true);

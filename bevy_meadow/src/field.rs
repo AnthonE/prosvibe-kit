@@ -94,9 +94,8 @@ impl Ground {
             hi: IVec2::MIN,
             ..default()
         };
-        for c in order.chunks_exact(3) {
-            let (Some(&a), Some(&b), Some(&c)) = (pos.get(c[0]), pos.get(c[1]), pos.get(c[2]))
-            else {
+        for &[a, b, c] in order.as_chunks::<3>().0 {
+            let (Some(&a), Some(&b), Some(&c)) = (pos.get(a), pos.get(b), pos.get(c)) else {
                 continue;
             };
             let (b, c) = if flipped { (c, b) } else { (b, c) };
@@ -202,7 +201,7 @@ fn height_on(p: Vec2, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
     }
     let v = ap.perp_dot(ac) / det;
     let w = ab.perp_dot(ap) / det;
-    (v >= 0.0 && w >= 0.0 && v + w < 1.0).then(|| a.y + (b.y - a.y) * v + (c.y - a.y) * w)
+    (v >= 0.0 && w >= 0.0 && v + w < 1.0).then_some(a.y + (b.y - a.y) * v + (c.y - a.y) * w)
 }
 
 /// Smooth noise over the plane, 0..1: the patches a meadow is made of.
@@ -320,7 +319,7 @@ impl<'a> Soup<'a> {
         let facet = Vec3::Y.cross(side);
         // Each card stands off to its own side and leans out that way: three
         // upright through one point are a star from above.
-        let out = facet * (0.5 + 0.9 * rand) * if cell % 2 == 0 { 1.0 } else { -1.0 };
+        let out = facet * (0.5 + 0.9 * rand) * if cell.is_multiple_of(2) { 1.0 } else { -1.0 };
         let root = at - Vec3::Y * h * 0.05 + (out - ground * out.dot(ground)) * h * 0.28;
         let stem = Vec3::Y + out * 0.55;
         let bed = root - ground * half * BED;

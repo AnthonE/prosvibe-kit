@@ -72,7 +72,7 @@ grows again.
 - Take `Treads` off while its owner is in the air.
 - Your ground's mesh has to be readable: keep `RenderAssetUsages::MAIN_WORLD`,
   which is the default.
-- With MSAA on, as it is by default, the blades have soft edges. Without it
-  they are cut sharp.
+- With MSAA on, as it is by default, the blades have soft edges. Without it,
+  or with a depth prepass (ambient occlusion, TAA), they are cut sharp.
 
 Bevy 0.20. MIT. From the grass in [oneshot](https://github.com/AnthonE/oneshot).
