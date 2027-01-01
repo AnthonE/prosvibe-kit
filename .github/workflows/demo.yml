@@ -33,6 +33,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           node demo/check.mjs page target/page
+          node demo/check.mjs game target/page
           node demo/check.mjs sounds target/page
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -22,6 +22,7 @@ pub fn plugin(app: &mut App) {
         WorkletAudioPlugin::default(),
     ))
     .insert_resource(ClearColor(Color::srgb(0.60, 0.72, 0.84)))
+    .init_resource::<Extra>()
     .add_systems(Startup, setup)
     .add_systems(
         Update,
@@ -30,6 +31,10 @@ pub fn plugin(app: &mut App) {
         ),
     );
 }
+
+/// More for [`tell`] to say.
+#[derive(Resource, Default)]
+pub struct Extra(pub String);
 
 #[derive(Resource)]
 struct Sounds {
@@ -61,7 +66,7 @@ struct Hand(f32);
 #[derive(Component)]
 struct Blaster;
 
-const START: Vec3 = Vec3::new(0.0, 0.0, 7.0);
+pub const START: Vec3 = Vec3::new(0.0, 0.0, 7.0);
 
 fn setup(
     mut commands: Commands,
@@ -658,6 +663,7 @@ fn tell(
     stick: Res<TouchStick>,
     cursor: Query<&bevy::window::CursorOptions>,
     camera: Query<&Transform, With<PlayerCamera>>,
+    extra: Res<Extra>,
     mut steps: MessageReader<Footstep>,
     mut n: Local<usize>,
 ) {
@@ -676,8 +682,9 @@ fn tell(
     });
     let f = b.feet;
     say(format!(
-        "{{\"at\":[{:.3},{:.3},{:.3}],\"speed\":{:.2},\"grounded\":{},\"crouched\":{},\"steps\":{},\"locked\":{locked},\"stick\":{thumb},\"eye\":[{:.2},{:.2},{:.2}]}}",
+        "{{\"at\":[{:.3},{:.3},{:.3}],\"speed\":{:.2},\"grounded\":{},\"crouched\":{},\"steps\":{},\"locked\":{locked},\"stick\":{thumb},\"eye\":[{:.2},{:.2},{:.2}]{}}}",
         f.x, f.y, f.z, b.speed(), b.grounded, b.crouched, *n,
-        c.translation.x, c.translation.y, c.translation.z
+        c.translation.x, c.translation.y, c.translation.z,
+        extra.0
     ));
 }

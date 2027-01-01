@@ -1,0 +1,24 @@
+[package]
+name = "bevy_menus"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/AnthonE/prosvibe-kit"
+description = "Title, pause and settings menus for Bevy in a few lines: mouse, keys, pad and touch, settings that save, keys that can be changed."
+readme = "README.md"
+keywords = ["bevy", "menu", "settings", "ui", "gamedev"]
+categories = ["game-development", "gui"]
+
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+[dependencies]
+bevy_plates = { path = "../bevy_plates" }
+bevy = { version = "0.20", default-features = false, features = ["bevy_ui_render", "bevy_picking", "ui_picking", "bevy_text", "bevy_log", "bevy_window", "keyboard", "mouse", "gamepad", "touch"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "0.3", features = ["Window", "Storage", "Document", "Element"] }
+
+[dev-dependencies]
+bevy = { version = "0.20", default-features = false, features = ["ui_bevy_render", "default_font"] }

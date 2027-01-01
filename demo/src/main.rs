@@ -1,5 +1,5 @@
-//! The demos in one program, but for the UI, which is one of its own (`hud`, built
-//! with `--features hud`): `page=pops` (effects and sound), `page=yard`
+//! The demos in two programs. With `--features hud`, `page=hud` (a game's UI) and
+//! `page=menu` (the whole kit in one small game). Without, `page=pops` (effects and sound), `page=yard`
 //! (weathered boxes), `page=field` (grass) and `page=run` (the player).
 //!
 //! What they do is set by [`Knobs`]: from the address (`?page=yard&snow=1`),
@@ -10,16 +10,17 @@
 mod field;
 #[cfg(feature = "hud")]
 mod hud;
+#[cfg(feature = "hud")]
+mod menu;
 #[cfg(not(feature = "hud"))]
 mod pops;
-#[cfg(not(feature = "hud"))]
 mod run;
 #[cfg_attr(feature = "hud", allow(dead_code))]
 mod yard;
 
 // The other pages' plugins, which the UI page's program doesn't use.
 #[cfg(feature = "hud")]
-use {bevy_meadow as _, bevy_popfx as _, bevy_worklet_audio as _};
+use bevy_meadow as _;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -108,11 +109,9 @@ fn main() {
     #[cfg(not(target_arch = "wasm32"))]
     let all = std::env::args().skip(1).collect::<Vec<_>>().join("&");
     let mut knobs = Knobs::default();
-    #[cfg(not(feature = "hud"))]
     let mut page = String::new();
     for kv in all.trim_start_matches('?').split('&') {
         match kv.split_once('=') {
-            #[cfg(not(feature = "hud"))]
             Some(("page", v)) => page = v.into(),
             Some((k, v)) => {
                 if let Ok(v) = v.parse() {
@@ -144,7 +143,10 @@ fn main() {
     .add_systems(PreUpdate, asked)
     .add_systems(Update, widen);
     #[cfg(feature = "hud")]
-    hud::plugin(&mut app);
+    match page.as_str() {
+        "menu" => menu::plugin(&mut app),
+        _ => hud::plugin(&mut app),
+    }
     #[cfg(not(feature = "hud"))]
     match page.as_str() {
         "yard" => yard::plugin(&mut app),

@@ -4,6 +4,7 @@
 //   node demo/check.mjs look [dir] page=field,view=1 …   any addresses, a picture each
 //   node demo/check.mjs page [dir]    the page as people get it, desktop and
 //                                     phone, its buttons pressed (ONLY=phone)
+//   node demo/check.mjs game [dir]    the small game's menus, settings and pause
 //   node demo/check.mjs sounds [dir]  the sounds' page, and every file played
 //   node demo/check.mjs gaps [ms]     a steady hum through each audio path
 //                                     while every frame is late, and how much
@@ -245,6 +246,87 @@ if (what === 'gaps') {
     await press(...(await at('take')));
     const taken = await wait(page, `import('./hud.js').then((d) => { const s = JSON.parse(d.status()); return s.picked === -1 && s.level + s.xp > ${xp.level + xp.xp} + 0.3; })`);
     ok(still.level === xp.level && Math.abs(still.xp - xp.xp) < 0.01 && picked && held && taken, `${name}: a card is picked, then taken, and not before`);
+    await tab.close();
+  }
+} else if (what === 'game') {
+  await mkdir(dir, { recursive: true });
+  const ok = (good, what) => { console.log(good ? 'ok  ' : 'FAIL', what); if (!good) process.exitCode = 1; };
+  const wait = (page, f) => page.waitForFunction(f, null, { timeout: 20000 }).then(() => true, () => false);
+  for (const [name, view] of [['desktop', { viewport: { width: 1200, height: 675 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+    if (process.env.ONLY && process.env.ONLY !== name) continue;
+    const tab = await browser.newContext(view);
+    const page = await open('?page=menu', null, false, tab);
+    const { width } = view.viewport;
+    const touch = await tab.newCDPSession(page);
+    const press = async (x, y) => {
+      if (name !== 'phone') return page.mouse.click(x, y, { delay: 600 });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await page.waitForTimeout(600);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // The small game: its menus by keys and mouse, or by a finger.
+    await page.screenshot({ path: join(dir, `page-menu-${name}.png`) });
+    const game = () => page.evaluate(() => import('./hud.js').then((d) => JSON.parse(d.status())));
+    const holds = (test) => wait(page, `import('./hud.js').then((d) => { const s = JSON.parse(d.status()); return ${test}; })`);
+    // A word, pressed, once it is done sliding in.
+    const hit = async (word, dx = 0) => {
+      const there = await holds(`s.words[${JSON.stringify(word)}]`);
+      await page.waitForTimeout(900);
+      const [x, y] = there ? (await game()).words[word] : [0, 0];
+      await press(x + dx, y);
+    };
+    await hit('Settings');
+    ok(await holds("s.menu === 'settings'"), `${name}: the settings open`);
+    const before = (await game()).volume;
+    if (name === 'desktop') {
+      const key = (k) => page.keyboard.press(k, { delay: 350 });
+      await hit('Jump');
+      await holds("s.words['Press a key']");
+      await page.screenshot({ path: join(dir, `page-menu-settings-${name}.png`) });
+      await key('j');
+      const changed = await holds("s.jump === 'J'");
+      await key('Escape');
+      const back = await holds("s.menu === 'title'");
+      await page.reload();
+      await page.waitForSelector('body[data-ready]', { timeout: 60000 });
+      ok(changed && back && await holds("s.jump === 'J'"), `${name}: a key is changed, and kept after a reload`);
+      await key('Enter');
+      ok(await holds('!s.menu && s.locked'), `${name}: Play gives the game the mouse`);
+      await page.keyboard.down('j');
+      ok(await holds('!s.grounded'), `${name}: the new key jumps`);
+      await page.keyboard.up('j');
+      await page.evaluate(() => document.exitPointerLock());
+      ok(await holds("s.menu === 'pause'"), `${name}: the browser taking the mouse is a pause`);
+      await page.waitForTimeout(600);
+      await key('Escape');
+      ok(await holds('!s.menu'), `${name}: Esc goes on`);
+    } else {
+      // Down to the volume, with a drag.
+      const drag = async (x, from, to) => {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
+        for (let i = 1; i <= 4; i++) {
+          await page.waitForTimeout(250);
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from + ((to - from) * i) / 4 }] });
+        }
+        await page.waitForTimeout(250);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      const y0 = (await game()).words.Volume[1];
+      await drag(60, 560, 300);
+      const went = await holds(`s.words.Volume[1] < ${y0} - 100`);
+      ok(went && (await game()).menu === 'settings', `${name}: a finger scrolls, and presses nothing`);
+      await page.screenshot({ path: join(dir, `page-menu-settings-${name}.png`) });
+      const [, y] = (await game()).words.Volume;
+      await press(250, y);
+      ok(await holds(`s.volume !== ${before}`), `${name}: and sets a slider`);
+      await hit('Back');
+      await hit('Play');
+      ok(await holds('!s.menu'), `${name}: Play plays`);
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: join(dir, `page-menu-play-${name}.png`) });
+      await press(width - 34, 34);
+      ok(await holds("s.menu === 'pause'"), `${name}: and there is a button to pause`);
+    }
     await tab.close();
   }
 } else if (what === 'sounds') {

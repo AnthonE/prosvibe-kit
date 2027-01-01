@@ -36,6 +36,8 @@ pub struct Gauge {
     pub cut: f32,
     /// Fill from the bottom up, as a liquid. With a round node it is an orb.
     pub upright: bool,
+    /// Show what was lost, and fill smoothly. Turn it off for a slider.
+    pub eased: bool,
 }
 
 impl Gauge {
@@ -51,6 +53,7 @@ impl Gauge {
             low: 0.0,
             cut: 0.0,
             upright: false,
+            eased: true,
         }
     }
 
@@ -201,7 +204,8 @@ impl UiMaterial for GaugeMaterial {
 
 pub(crate) fn gauges(
     mut commands: Commands,
-    time: Res<Time>,
+    // Not the game's clock: a bar still moves while the game is paused.
+    time: Res<Time<Real>>,
     mut assets: ResMut<Assets<GaugeMaterial>>,
     mut gauges: Query<(
         Entity,
@@ -220,6 +224,9 @@ pub(crate) fn gauges(
         }
     }
     for (e, gauge, mut shown, node, worn) in &mut gauges {
+        if !gauge.eased {
+            shown.started = false;
+        }
         shown.step(gauge.value, time.delta_secs());
         let g = gauge.params(&shown, scale(node));
         match worn {

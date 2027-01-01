@@ -12,6 +12,7 @@ Bits of our games anyone can use, in a jam or out of one. MIT.
 | **[`bevy_meadow`](bevy_meadow/)** | One component on your ground and grass grows on it: wind, flowers, footprints, blasts. No textures |
 | **[`bevy_weathered`](bevy_weathered/)** | One component and a plain box looks like concrete, brick or worn metal. No textures |
 | **[`bevy_player`](bevy_player/)** | A first- or third-person player that feels good before you touch a number. Stairs, lifts, pads, phones. No physics engine |
+| **[`bevy_menus`](bevy_menus/)** | Title, pause and settings in a few lines. Mouse, keys, pad and touch, saved settings, keys you can change |
 | **[`bevy_plates`](bevy_plates/)** | Game-style UI: panels, buttons, health bars, orbs and cooldowns. One component each, no textures |
 | **[`bevy_popfx`](bevy_popfx/)** | Explosions, sparks, smoke and splashes for Bevy in one line. No art files, runs on WebGL2 |
 | **[Sounds](sounds/)** | 162 free game sounds, trimmed and levelled, for any engine. [Hear them](https://anthone.github.io/prosvibe-kit/sounds.html) |
@@ -24,6 +25,7 @@ The plugins are for Bevy 0.20:
 bevy_meadow = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_weathered = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_player = { git = "https://github.com/AnthonE/prosvibe-kit" }
+bevy_menus = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_plates = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_popfx = { git = "https://github.com/AnthonE/prosvibe-kit" }
 bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
@@ -31,7 +33,7 @@ bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
 
 ## Try them
 
-[The demo page](https://anthone.github.io/prosvibe-kit/) has the player, every effect, the sound, the grass, the weathered
+[The demo page](https://anthone.github.io/prosvibe-kit/) has a small game with the whole kit in it, and the player, every effect, the sound, the grass, the weathered
 boxes, the UI and the free sounds, on a computer or a phone. To run it yourself you need the `wasm32-unknown-unknown`
 target and `wasm-bindgen-cli` at the version in `Cargo.lock`.
 
@@ -50,7 +52,7 @@ GitHub Pages, set Settings > Pages > Source to **GitHub Actions**, then run the
 It is general-purpose code under an open licence. Most jams let you use that
 if you credit it. Check yours, and list it in your credits:
 
-> Player, effects, sound, UI and materials: prosvibe-kit (MIT), github.com/AnthonE/prosvibe-kit
+> Player, menus, effects, sound, UI and materials: prosvibe-kit (MIT), github.com/AnthonE/prosvibe-kit
 
 ## Where it comes from
 

@@ -428,6 +428,11 @@ impl Plate {
     }
 }
 
+/// Lights a [`Plate`] as if the pointer were over it: for a focus moved by keys or
+/// a pad.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct Lit;
+
 /// A button's looks by hand, instead of the ones worked out from its
 /// [`Plate`]. Any left `None` is worked out.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
@@ -555,6 +560,7 @@ pub(crate) fn plates(
         Has<Pressed>,
         Has<InteractionDisabled>,
         Option<&Interaction>,
+        Has<Lit>,
     )>,
     mut gone: RemovedComponents<Plate>,
     mut unset: RemovedComponents<PlateStates>,
@@ -567,8 +573,8 @@ pub(crate) fn plates(
         }
     }
     let unset: Vec<Entity> = unset.read().collect();
-    for (e, plate, states, node, worn, hovered, pressed, off, old) in &plates {
-        let over = hovered.is_some_and(|h| h.0) || old == Some(&Interaction::Hovered);
+    for (e, plate, states, node, worn, hovered, pressed, off, old, lit) in &plates {
+        let over = lit || hovered.is_some_and(|h| h.0) || old == Some(&Interaction::Hovered);
         let mood = if off {
             Mood::Off
         } else if pressed || old == Some(&Interaction::Pressed) {

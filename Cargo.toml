@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["bevy_popfx", "bevy_worklet_audio", "bevy_weathered", "bevy_meadow", "bevy_plates", "bevy_player", "mixer-wasm", "demo"]
+members = ["bevy_popfx", "bevy_worklet_audio", "bevy_weathered", "bevy_meadow", "bevy_plates", "bevy_player", "bevy_menus", "mixer-wasm", "demo"]
 
 [workspace.package]
 version = "0.1.0"

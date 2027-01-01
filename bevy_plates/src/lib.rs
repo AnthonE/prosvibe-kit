@@ -36,7 +36,7 @@ use bevy::prelude::*;
 use bevy::ui::UiSystems;
 
 pub use gauge::{Cooldown, CooldownMaterial, Gauge, GaugeMaterial};
-pub use plate::{Metal, Plate, PlateMaterial, PlateStates, Rule, RuleMaterial};
+pub use plate::{Lit, Metal, Plate, PlateMaterial, PlateStates, Rule, RuleMaterial};
 
 /// Draws [`Plate`], [`Gauge`], [`Cooldown`] and [`Rule`].
 pub struct PlatesPlugin;

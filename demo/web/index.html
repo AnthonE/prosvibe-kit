@@ -40,14 +40,15 @@
   input[type=range] { width: 160px; accent-color: var(--hot); }
   #say { color: var(--dim); margin: 0; }
   #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; padding: 24px; background: #0f1219; }
-  #load[hidden] { display: none; }
+  #load[hidden], #panel[hidden] { display: none; }
   progress { width: min(300px, 70vw); accent-color: var(--hot); }
   .bare header, .bare #panel { display: none; }
-  @media (max-width: 560px) { nav a { padding: 10px 6px; font-size: 13px; } #code { display: none; } .box { width: 100%; } button { padding: 6px 10px; } }
+  @media (max-width: 560px) { nav a { padding: 10px 5px; font-size: 12.5px; } #code { display: none; } .box { width: 100%; } button { padding: 6px 10px; } }
 </style>
 <div id="stage"><canvas id="game"></canvas></div>
 <header>
   <nav>
+    <a href="?page=menu" id="to-menu">Game</a>
     <a href="?page=pops" id="to-pops">Effects</a>
     <a href="?page=run" id="to-run">Player</a>
     <a href="?page=field" id="to-field">Grass</a>
@@ -64,9 +65,9 @@
 <script type="module">
   const $ = (id) => document.getElementById(id);
   const query = new URLSearchParams(location.search);
-  const page = ['yard', 'field', 'hud', 'run'].find((p) => p === query.get('page')) ?? 'pops';
+  const page = ['yard', 'field', 'hud', 'run', 'menu'].find((p) => p === query.get('page')) ?? 'pops';
   // The UI page's program is its own, the others share one.
-  const program = page === 'hud' ? 'hud' : 'demo';
+  const program = page === 'hud' || page === 'menu' ? 'hud' : 'demo';
   const { default: init, set, status } = await import(`./${program}.js`);
   $(`to-${page}`).setAttribute('aria-current', 'page');
   document.body.classList.toggle('bare', query.has('bare'));
@@ -95,7 +96,30 @@
   const row = (...kids) => el('div', { className: 'row' }, ...kids);
   const num = (name, without) => Number(query.get(name) ?? without);
 
+  // A stick under the thumb, where the player says it is.
+  const follow = (each) => {
+    const thumb = $('thumb');
+    const go = () => {
+      requestAnimationFrame(go);
+      let s;
+      try { s = JSON.parse(status()); } catch { return; }
+      each?.(s);
+      thumb.hidden = !s.stick;
+      if (!s.stick) return;
+      const [x, y, tx, ty] = s.stick;
+      const k = Math.min(1, 56 / Math.max(1, Math.hypot(tx - x, ty - y)));
+      Object.assign(thumb.style, { left: `${x}px`, top: `${y}px` });
+      thumb.firstChild.style.transform = `translate(${(tx - x) * k}px, ${(ty - y) * k}px)`;
+    };
+    go();
+  };
+
   const pages = {
+    // Its menus are its own: the page only keeps out of the way.
+    menu() {
+      follow((s) => { document.querySelector('header').style.visibility = s.menu === 'title' ? '' : 'hidden'; });
+      return [];
+    },
     pops() {
       const names = ['Sparks', 'Dust', 'Plume', 'Muzzle', 'Explosion', 'Splash', 'Blood', 'Leaves', 'Pickup', 'Magic', 'Fire', 'Smoke'];
       const first = num('effect', 4);
@@ -135,18 +159,6 @@
       eyes(num('first', 0));
       const motion = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: num('motion', 1) });
       motion.oninput = () => set('motion', Number(motion.value));
-      const thumb = $('thumb');
-      const follow = () => {
-        requestAnimationFrame(follow);
-        let s;
-        try { s = JSON.parse(status()).stick; } catch { return; }
-        thumb.hidden = !s;
-        if (!s) return;
-        const [x, y, tx, ty] = s;
-        const k = Math.min(1, 56 / Math.max(1, Math.hypot(tx - x, ty - y)));
-        Object.assign(thumb.style, { left: `${x}px`, top: `${y}px` });
-        thumb.firstChild.style.transform = `translate(${(tx - x) * k}px, ${(ty - y) * k}px)`;
-      };
       if (touch) follow();
       // Out of the way while the mouse is taken.
       document.addEventListener('pointerlockchange', () => { $('panel').style.visibility = document.pointerLockElement ? 'hidden' : ''; });
@@ -220,8 +232,9 @@
         throw e;
       }
     }
-    $('panel').replaceChildren(el('div', { className: 'box' }, ...pages[page]()));
-    $('panel').hidden = false;
+    const rows = pages[page]();
+    $('panel').replaceChildren(el('div', { className: 'box' }, ...rows));
+    $('panel').hidden = !rows.length;
     $('load').hidden = true;
     document.body.dataset.ready = '';
   }

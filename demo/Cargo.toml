@@ -11,7 +11,7 @@ workspace = true
 [features]
 # The UI page, a program of its own: Bevy's UI and text would be 2 MB more to
 # download for the others.
-hud = ["dep:bevy_plates"]
+hud = ["dep:bevy_plates", "dep:bevy_menus"]
 # Bevy's own audio beside ours, for `check.mjs gaps`.
 compare = ["bevy/bevy_audio", "bevy/wav"]
 # A test that draws without a screen on the desktop.
@@ -19,6 +19,7 @@ shot = ["bevy/png"]
 
 [dependencies]
 bevy_meadow = { path = "../bevy_meadow" }
+bevy_menus = { path = "../bevy_menus", optional = true }
 bevy_plates = { path = "../bevy_plates", optional = true }
 bevy_player = { path = "../bevy_player" }
 bevy_popfx = { path = "../bevy_popfx" }
