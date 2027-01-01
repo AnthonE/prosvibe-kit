@@ -12,6 +12,7 @@ Bits of our games anyone can use, in a jam or out of one. MIT.
 | **[`bevy_meadow`](bevy_meadow/)** | One component on your ground and grass grows on it: wind, flowers, footprints, blasts. No textures |
 | **[`bevy_weathered`](bevy_weathered/)** | One component and a plain box looks like concrete, brick or worn metal. No textures |
 | **[`bevy_popfx`](bevy_popfx/)** | Explosions, sparks, smoke and splashes for Bevy in one line. No art files, runs on WebGL2 |
+| **[Sounds](sounds/)** | 162 free game sounds, trimmed and levelled, for any engine. [Hear them](https://anthone.github.io/prosvibe-kit/sounds.html) |
 | **[`bevy_worklet_audio`](bevy_worklet_audio/)** | Sound for Bevy that keeps playing when a frame is slow, in the browser too |
 
 The plugins are for Bevy 0.20:
@@ -26,8 +27,8 @@ bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
 
 ## Try them
 
-[The demo page](https://anthone.github.io/prosvibe-kit/) has every effect, the sound the grass and the weathered
-boxes, on a computer or a phone. To run it yourself you need the `wasm32-unknown-unknown`
+[The demo page](https://anthone.github.io/prosvibe-kit/) has every effect, the sound, the grass, the weathered
+boxes and the free sounds, on a computer or a phone. To run it yourself you need the `wasm32-unknown-unknown`
 target and `wasm-bindgen-cli` at the version in `Cargo.lock`.
 
 ```bash
@@ -51,4 +52,5 @@ if you credit it. Check yours, and list it in your credits:
 
 [Gates](https://github.com/AnthonE/Gates), a survival game, and
 [oneshot](https://github.com/AnthonE/oneshot), an arena shooter. The particle
-pool and the mixer are theirs, copied in by `sync.sh`.
+pool and the mixer are theirs, copied in by `sync.sh`. The sounds are from
+[Eloram](https://github.com/AnthonE/Eloram).

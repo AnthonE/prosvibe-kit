@@ -19,5 +19,19 @@ wasm=$t/web-build/demo_bg.wasm
 gzip -9 -n -c "$wasm" > "$t/web/demo.wasm.bin"
 cp -r "$t/web-build/demo.js" "$t/web-build/snippets" demo/web/. "$t/web/"
 mkdir "$t/web/assets" && cp demo/assets/*.wav "$t/web/assets/"
+# The sounds: the page plays the mp3s, and there is a zip of each to take away.
+mkdir "$t/web/sounds" && cp -r sounds/mp3 sounds/sounds.json "$t/web/sounds/"
+for f in ogg mp3; do
+  python3 - "$t/web/sounds-$f.zip" $f <<'PY'
+import pathlib, sys, zipfile
+out, fmt = sys.argv[1:]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+    z.write("sounds/LICENSE", "sounds/LICENSE.txt")
+    z.write("sounds/README.md", "sounds/README.md")
+    z.write("sounds/sounds.json", "sounds/sounds.json")
+    for p in sorted(pathlib.Path("sounds", fmt).rglob("*." + fmt)):
+        z.write(p, pathlib.Path("sounds", p.relative_to("sounds/" + fmt)))
+PY
+done
 echo "the module: $(stat -c %s "$wasm") bytes, $(stat -c %s "$t/web/demo.wasm.bin") to download"
 du -sh "$t/web"

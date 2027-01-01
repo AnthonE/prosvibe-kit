@@ -4,6 +4,7 @@
 //   node demo/check.mjs look [dir] page=field,view=1 …   any addresses, a picture each
 //   node demo/check.mjs page [dir]    the page as people get it, desktop and
 //                                     phone, its buttons pressed
+//   node demo/check.mjs sounds [dir]  the sounds' page, and every file played
 //   node demo/check.mjs gaps [ms]     a steady hum through each audio path
 //                                     while every frame is late, and how much
 //                                     of it was silence (FEATURES=compare)
@@ -172,6 +173,47 @@ if (what === 'gaps') {
     ok(off < on * 0.6, `${name}: the weather comes off (wall detail ${on.toFixed(2)} → ${off.toFixed(2)})`);
     await tab.close();
   }
+} else if (what === 'sounds') {
+  await mkdir(dir, { recursive: true });
+  const ok = (good, what) => { console.log(good ? 'ok  ' : 'FAIL', what); if (!good) process.exitCode = 1; };
+  for (const [name, view] of [['desktop', { viewport: { width: 1200, height: 800 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+    const tab = await browser.newContext(view);
+    const page = await open('sounds.html', null, true, tab);
+    await page.screenshot({ path: join(dir, `sounds-${name}.png`) });
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: it fits across`);
+    const press = (n) => page.locator(`[data-name="${n}"]`)[name === 'phone' ? 'tap' : 'click']();
+    await press('combat/explosion');
+    ok(await page.waitForFunction(() => window.taps[0]?.said || window.taps[0]?.node && window.played, null, { timeout: 20000 }).then(() => true, () => false), `${name}: a press plays it`);
+    await press('loop/wind');
+    ok(await page.waitForFunction(() => window.taps.some((t) => t.said && t.said.n > t.said.quiet), null, { timeout: 20000 }).then(() => true, () => false), `${name}: and it is heard`);
+    await press('loop/wind');
+    ok(await page.locator('[data-name="loop/wind"]').getAttribute('aria-pressed') === 'false', `${name}: a loop stops`);
+    await page.fill('#find', 'coin');
+    const left = await page.locator('button:visible').evaluateAll((b) => b.map((x) => x.dataset.name));
+    ok(left.includes('reward/coin') && left.length < 20, `${name}: find narrows it (${left.length})`);
+    await tab.close();
+  }
+  const page = await open('sounds.html', { width: 800, height: 600 });
+  const bad = await page.evaluate(async () => {
+    const list = await (await fetch('sounds/sounds.json')).json();
+    const ctx = new OfflineAudioContext(1, 1, 48000);
+    const bad = [];
+    const files = list.flatMap((s) => s.files);
+    await Promise.all([...Array(8)].map(async () => {
+      for (let f; (f = files.pop());) {
+        try {
+          const b = await ctx.decodeAudioData(await (await fetch(`sounds/mp3/${f}.mp3`)).arrayBuffer());
+          if (!(Math.max(...b.getChannelData(0).slice(0, 48000).map(Math.abs)) > 0.02)) bad.push(`${f}: silent`);
+        } catch (e) { bad.push(`${f}: ${e}`); }
+      }
+    }));
+    for (const z of ['ogg', 'mp3']) {
+      const r = await fetch(`sounds-${z}.zip`, { method: 'HEAD' });
+      if (!r.ok) bad.push(`sounds-${z}.zip: ${r.status}`);
+    }
+    return bad;
+  });
+  ok(!bad.length, `every file decodes and has sound in it, and the zips are there ${bad.slice(0, 5)}`);
 } else if (what === 'yard') {
   await mkdir(dir, { recursive: true });
   for (const q of (process.argv[4] ?? 'plain=1,plain=0,view=1,view=2,snow=1').split(',')) {

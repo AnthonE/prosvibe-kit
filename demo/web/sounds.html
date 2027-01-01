@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>prosvibe-kit: free game sounds</title>
+<meta name="description" content="Free sound effects for any game engine, trimmed and levelled. Press one to hear it, or download them all.">
+<meta property="og:title" content="Free game sounds">
+<meta property="og:description" content="Magic, weapons, footsteps, coins, menus. Press one to hear it, or download them all.">
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --ink: #eef1f5; --dim: #aab3c0; --panel: #191e29; --line: rgb(255 255 255 / .16); --hot: #ffb454; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1219; color: var(--ink); font: 15px/1.4 system-ui, sans-serif; }
+  a { color: inherit; }
+  header { display: flex; align-items: center; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 14px 12px; }
+  nav { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  nav a, #code { white-space: nowrap; padding: 10px 14px; text-decoration: none; }
+  nav a { color: var(--dim); }
+  nav a[aria-current] { color: var(--ink); background: rgb(255 255 255 / .12); }
+  #code { margin-left: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 14px 110px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; text-transform: capitalize; }
+  p { margin: 0; color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .top { margin-top: 16px; }
+  button, .get, input { font: inherit; color: var(--ink); background: rgb(255 255 255 / .08); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; }
+  button, .get { cursor: pointer; text-decoration: none; }
+  button:hover, .get:hover { background: rgb(255 255 255 / .16); }
+  button[aria-pressed=true], button.on, .get.first { background: var(--hot); border-color: var(--hot); color: #1a1206; }
+  input { flex: 1 1 200px; min-width: 0; }
+  :focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  #now { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 14px max(12px, env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+  #now b { color: var(--ink); }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { nav a { padding: 10px 9px; font-size: 14px; } #code { display: none; } }
+</style>
+<header>
+  <nav>
+    <a href="./?page=pops">Effects</a>
+    <a href="./?page=field">Grass</a>
+    <a href="./?page=yard">Weathering</a>
+    <a href="sounds.html" aria-current="page">Sounds</a>
+  </nav>
+  <a id="code" href="https://github.com/AnthonE/prosvibe-kit/tree/main/sounds">Get the code</a>
+</header>
+<main>
+  <h1>Free game sounds</h1>
+  <p id="about">For any engine. Press one to hear it. Press again for another take.</p>
+  <div class="row top">
+    <a class="get first" href="sounds-ogg.zip" download>Download .ogg</a>
+    <a class="get" href="sounds-mp3.zip" download>Download .mp3</a>
+    <input id="find" type="search" placeholder="Find: coin, explosion, jump" aria-label="Find a sound">
+  </div>
+  <div id="list"></div>
+  <p id="none" class="top" hidden>No sound by that name.</p>
+</main>
+<p id="now" role="status">Nothing playing.</p>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...kids);
+    return e;
+  };
+  const sounds = await (await fetch('sounds/sounds.json')).json();
+  $('about').textContent = `${sounds.length} sounds for any engine. Press one to hear it. Press again for another take.`;
+
+  let ctx;
+  const clips = new Map();
+  const clip = (file) => {
+    if (!clips.has(file)) {
+      clips.set(file, fetch(`sounds/mp3/${file}.mp3`).then((r) => {
+        if (!r.ok) throw new Error(`the download failed (${r.status})`);
+        return r.arrayBuffer();
+      }).then((b) => ctx.decodeAudioData(b)).catch((e) => { clips.delete(file); throw e; }));
+    }
+    return clips.get(file);
+  };
+  let loop;
+  async function play(s, button) {
+    ctx ??= new AudioContext();
+    ctx.resume();
+    const was = loop;
+    loop?.stop();
+    if (s.loop && was?.of === s) return;
+    const n = button.at = ((button.at ?? -1) + 1) % s.files.length;
+    const file = s.files[n];
+    // Held now, so that a second press while it downloads stops it.
+    let src;
+    if (s.loop) {
+      loop = { of: s, stop() { src?.stop(); loop = undefined; button.setAttribute('aria-pressed', false); $('now').textContent = 'Nothing playing.'; } };
+      button.setAttribute('aria-pressed', true);
+    }
+    const mine = loop;
+    $('now').replaceChildren(el('b', { textContent: file }), ` ${s.what}${s.loop ? '. Press again to stop.' : ''}`);
+    try {
+      const buffer = await clip(file);
+      if (s.loop && loop !== mine) return;
+      src = new AudioBufferSourceNode(ctx, { buffer, loop: !!s.loop });
+      src.connect(ctx.destination);
+      src.start();
+      window.played = { file, seconds: buffer.duration };
+    } catch (e) {
+      if (s.loop && loop === mine) loop.stop();
+      $('now').textContent = `${file} did not play: ${e.message}`;
+    }
+  }
+
+  const groups = new Map();
+  for (const s of sounds) {
+    const [group, name] = s.name.split('/');
+    if (!groups.has(group)) groups.set(group, []);
+    const b = el('button', { type: 'button', textContent: name.replaceAll('_', ' '), title: s.what });
+    b.dataset.name = s.name;
+    if (s.loop) b.setAttribute('aria-pressed', false);
+    b.onclick = () => play(s, b);
+    groups.get(group).push([b, `${s.name.replaceAll(/[_/]/g, ' ')} ${s.what}`.toLowerCase()]);
+  }
+  const first = ['player', 'combat', 'reward', 'ui', 'world', 'loop'];
+  const order = [...first, ...[...groups.keys()].filter((g) => !first.includes(g))];
+  const parts = order.map((g) => {
+    const part = el('section', {}, el('h2', { textContent: g === 'ui' ? 'UI' : g }), el('div', { className: 'row' }, ...groups.get(g).map(([b]) => b)));
+    return [part, groups.get(g)];
+  });
+  $('list').append(...parts.map(([p]) => p));
+  $('find').oninput = () => {
+    const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+    let any = false;
+    for (const [part, all] of parts) {
+      let some = false;
+      for (const [b, text] of all) some = !(b.hidden = !words.every((w) => text.includes(w))) || some;
+      part.hidden = !some;
+      any ||= some;
+    }
+    $('none').hidden = any;
+  };
+  document.body.dataset.ready = '';
+</script>
+</html>
