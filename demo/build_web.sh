@@ -13,11 +13,8 @@ rm -rf "$t/web" "$t/web-build" && mkdir -p "$t/web"
 wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section \
   --out-dir "$t/web-build" --out-name demo "$t/wasm32-unknown-unknown/$profile/demo.wasm"
 wasm=$t/web-build/demo_bg.wasm
-if [[ -z ${FAST:-} ]] && command -v wasm-opt >/dev/null; then
-  wasm-opt -Os --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
-    --enable-mutable-globals --enable-reference-types --enable-multivalue "$wasm" -o "$wasm.small"
-  mv "$wasm.small" "$wasm"
-fi
+# No wasm-opt: it took 0.1% off the download, and Ubuntu's (108) breaks the
+# module's function table.
 # Gzipped here and unpacked by the page (index.html).
 gzip -9 -n -c "$wasm" > "$t/web/demo.wasm.bin"
 cp -r "$t/web-build/demo.js" "$t/web-build/snippets" demo/web/. "$t/web/"
