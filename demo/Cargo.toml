@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[lints]
+workspace = true
+
 [features]
 # Bevy's own audio beside ours, for `check.mjs gaps`.
 compare = ["bevy/bevy_audio", "bevy/wav"]

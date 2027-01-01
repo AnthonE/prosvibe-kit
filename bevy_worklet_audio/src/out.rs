@@ -39,7 +39,7 @@ mod web {
             install(id, &clip.name, &clip.file);
         }
 
-        pub fn send(&mut self, cmds: &mut Vec<Cmd>) {
+        pub fn send(&mut self, cmds: &mut [Cmd]) {
             self.bytes.clear();
             encode(cmds, &mut self.bytes);
             send(&self.bytes);

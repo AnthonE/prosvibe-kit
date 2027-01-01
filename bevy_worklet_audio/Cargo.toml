@@ -9,6 +9,10 @@ readme = "README.md"
 keywords = ["bevy", "audio", "wasm", "sound", "gamedev"]
 categories = ["game-development", "multimedia::audio", "wasm"]
 
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
 [dependencies]
 bevy = { version = "0.20", default-features = false, features = ["bevy_asset", "bevy_log"] }
 

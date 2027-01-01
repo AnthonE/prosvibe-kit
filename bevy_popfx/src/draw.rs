@@ -195,7 +195,9 @@ fn used(mesh: &Mesh) -> usize {
     else {
         return 0;
     };
-    pos.chunks_exact(4)
+    pos.as_chunks::<4>()
+        .0
+        .iter()
         .rposition(|q| q.iter().any(|c| *c != [0.0; 3]))
         .map_or(0, |i| i + 1)
 }

@@ -9,5 +9,9 @@ readme = "README.md"
 keywords = ["bevy", "particles", "vfx", "wasm", "gamedev"]
 categories = ["game-development", "graphics"]
 
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
 [dependencies]
 bevy = { version = "0.20", default-features = false, features = ["bevy_pbr"] }
