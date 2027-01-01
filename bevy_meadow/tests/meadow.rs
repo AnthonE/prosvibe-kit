@@ -62,7 +62,7 @@ fn it_grows_round_the_camera_and_follows_it() {
     app.update();
     let near = |app: &mut App, x: f32| {
         let b = blocks(app);
-        assert!((25..=80).contains(&b.len()), "{}", b.len());
+        assert!((30..=110).contains(&b.len()), "{}", b.len());
         for (_, p) in b {
             assert!(Vec2::new(p.x - x, p.z).length() < 48.0 + 40.0, "{p}");
         }

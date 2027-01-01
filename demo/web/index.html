@@ -102,6 +102,8 @@
       ];
     },
     field() {
+      // A phone has less to draw with.
+      if (!query.has('distance') && matchMedia('(pointer: coarse)').matches) set('distance', 28);
       const kinds = choice(['Meadow', 'Lawn', 'Savanna'], num('kind', 0), (i) => set('kind', i));
       const wind = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: num('wind', 0.4) });
       wind.oninput = () => set('wind', Number(wind.value));

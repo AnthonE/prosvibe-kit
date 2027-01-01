@@ -63,8 +63,9 @@ grows again.
 
 - **Colour the ground like the grass**, a little darker. It shows between the
   tufts, and beyond `distance` it is all there is.
-- Most of the cost is how many tufts are drawn. For a weak machine turn down
-  `distance` first, then `density`.
+- Most of the cost is how many tufts are drawn. Past half its distance a third
+  of them are, which you don't see. For a weak machine turn down `distance`
+  first, then `density`.
 - It casts no shadow and takes them from everything else.
 - It is thickest round one camera: the first active `Camera3d`, or the one with
   `MeadowCamera`.

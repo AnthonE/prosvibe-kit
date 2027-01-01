@@ -2,7 +2,7 @@
 //! ball that rolls a trail. Click the ground for a blast, drag to look round.
 //!
 //! Knobs: `kind` (0 a meadow, 1 a lawn, 2 savanna), `wind` 0 to 1, `flowers`,
-//! `bare=1` with no grass, `view=1` and `view=2` stand lower, `still=1` holds
+//! `distance` it is drawn to, `bare=1` with no grass, `view=1` and `view=2` stand lower, `still=1` holds
 //! the ball, `tread` is how wide it treads, `prepass=1` lays depth, normals and motion first, `bang=1` sets
 //! one off every few seconds.
 
@@ -81,6 +81,10 @@ fn grass(knobs: &Knobs) -> Meadow {
         _ => Meadow::default(),
     };
     let flowers = knobs.or("flowers", m.flowers);
+    let m = Meadow {
+        distance: knobs.or("distance", m.distance),
+        ..m
+    };
     m.flowers(flowers).only_where(|at, _| {
         // Ragged at the path's edge, not a line.
         ((off_path(at.x, at.z) - 0.75) / 0.7).clamp(0.0, 1.0)
@@ -244,7 +248,7 @@ fn grow(
     mut commands: Commands,
     knobs: Res<Knobs>,
     mut wind: ResMut<Wind>,
-    mut was: Local<Option<(f32, f32, bool)>>,
+    mut was: Local<Option<(f32, f32, bool, f32)>>,
     land: Query<Entity, With<Land>>,
     soil: Res<Soil>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -254,6 +258,7 @@ fn grow(
         knobs.get("kind"),
         knobs.or("flowers", -1.0),
         knobs.on("bare"),
+        knobs.get("distance"),
     );
     let Ok(e) = land.single() else { return };
     if *was == Some(now) {

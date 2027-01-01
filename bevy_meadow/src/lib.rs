@@ -50,7 +50,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
 
-use field::{block_of, Bare, Ground, BLOCK_M};
+use field::{block_of, Bare, Ground, Lot, BLOCK_M};
 pub use sway::{Treads, Wind};
 
 /// Adds [`Meadow`], [`NoGrass`], [`Treads`] and [`Wind`]. After
@@ -287,9 +287,10 @@ impl MaterialExtension for MeadowExtension {
 /// How much light comes through a blade from behind.
 const THROUGH: f32 = 0.3;
 
-fn material(m: &Meadow, t: &sway::Textures) -> MeadowMaterial {
+fn material(m: &Meadow, lot: Lot, t: &sway::Textures) -> MeadowMaterial {
     // What goes through is taken from the lit side: give it back.
     let k = 1.0 / (1.0 - THROUGH);
+    let (from, to) = lot.reach();
     let distance = m.distance.max(1.0);
     MeadowMaterial {
         base: StandardMaterial {
@@ -311,7 +312,7 @@ fn material(m: &Meadow, t: &sway::Textures) -> MeadowMaterial {
                     2.6 * (0.4 / m.height.max(0.05)).sqrt().clamp(0.5, 1.6),
                     0.03 * m.height,
                 ),
-                fade: Vec4::new(distance * 0.65, distance, 0.0, 0.0),
+                fade: Vec4::new(distance * from, distance * to, 0.0, 0.0),
             },
             state: t.state.clone(),
             trodden: t.trodden.clone(),
@@ -326,9 +327,10 @@ struct Field {
     ground: Ground,
     /// Where the ground stood when it was read.
     at: Affine3A,
-    material: Handle<MeadowMaterial>,
+    /// One for each [`Lot`], by its number.
+    materials: [Handle<MeadowMaterial>; 2],
     /// Grown blocks; `None` where nothing came up.
-    blocks: HashMap<IVec2, Option<Entity>>,
+    blocks: HashMap<(IVec2, Lot), Option<Entity>>,
     /// Nothing has been grown yet: the first lot comes all at once.
     fresh: bool,
 }
@@ -399,7 +401,7 @@ fn read(
                 commands.entity(e).try_insert(Field {
                     ground,
                     at,
-                    material: materials.add(material(&m, &textures)),
+                    materials: Lot::ALL.map(|l| materials.add(material(&m, l, &textures))),
                     blocks: HashMap::new(),
                     fresh: true,
                 });
@@ -446,7 +448,7 @@ fn clear(
     for bare in touched {
         let (lo, hi) = bare.blocks();
         for mut f in &mut fields {
-            f.blocks.retain(|b, e| {
+            f.blocks.retain(|(b, _), e| {
                 let hit = b.cmpge(lo).all() && b.cmple(hi).all();
                 if let (true, Some(e)) = (hit, *e) {
                     commands.entity(e).try_despawn();
@@ -483,25 +485,27 @@ fn grow(
             let lo = b.as_vec2() * BLOCK_M;
             (eye - eye.clamp(lo, lo + BLOCK_M)).length()
         };
-        let far = m.distance.max(1.0);
-        let old: Vec<IVec2> = f
+        let far = |l: Lot| m.distance.max(1.0) * l.reach().1;
+        let old: Vec<(IVec2, Lot)> = f
             .blocks
             .keys()
             .copied()
-            .filter(|b| off(*b) > far + BLOCK_M)
+            .filter(|(b, l)| off(*b) > far(*l) + BLOCK_M * 0.5)
             .collect();
         for b in old {
             if let Some(Some(b)) = f.blocks.remove(&b) {
                 commands.entity(b).try_despawn();
             }
         }
-        let (lo, hi) = (block_of(eye - far), block_of(eye + far));
-        let mut due: Vec<(f32, IVec2)> = Vec::new();
-        for z in lo.y..=hi.y {
-            for x in lo.x..=hi.x {
-                let b = IVec2::new(x, z);
-                if off(b) < far && !f.blocks.contains_key(&b) && f.ground.covers(b) {
-                    due.push((off(b), b));
+        let mut due: Vec<(f32, (IVec2, Lot))> = Vec::new();
+        for l in Lot::ALL {
+            let (lo, hi) = (block_of(eye - far(l)), block_of(eye + far(l)));
+            for z in lo.y..=hi.y {
+                for x in lo.x..=hi.x {
+                    let b = IVec2::new(x, z);
+                    if off(b) < far(l) && !f.blocks.contains_key(&(b, l)) && f.ground.covers(b) {
+                        due.push((off(b), (b, l)));
+                    }
                 }
             }
         }
@@ -516,13 +520,13 @@ fn grow(
         let spots = spots.get_or_insert_with(|| bare.iter().map(|c| c.0).collect());
         let back = f.at.inverse();
         for (_, b) in due {
-            let block = f.ground.grow(b, m, spots, &back).map(|mesh| {
+            let block = f.ground.grow(b.0, b.1, m, spots, &back).map(|mesh| {
                 commands
                     .spawn((
                         Name::new("meadow"),
                         Block,
                         Mesh3d(meshes.add(mesh)),
-                        MeshMaterial3d(f.material.clone()),
+                        MeshMaterial3d(f.materials[b.1 as usize].clone()),
                         NotShadowCaster,
                         // Right from its first frame.
                         *now,

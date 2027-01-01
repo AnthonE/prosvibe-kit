@@ -67,9 +67,11 @@ const TAP = () => {
 
 const browser = await chromium.launch(process.env.URL_LIVE && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
 async function open(query, size, tap, from = browser) {
+  // A software GPU takes its time over a frame.
   const page = await from.newPage(size ? { viewport: size } : undefined);
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`  [${m.type()}] ${m.text().slice(0, 300)}`); });
   page.on('pageerror', (e) => { if (!String(e).includes('control flow')) { console.log('  [page]', String(e).slice(0, 300)); process.exitCode = 1; } });
+  page.setDefaultTimeout(90000);
   if (tap) await page.addInitScript(TAP);
   await page.goto(base + query);
   await page.waitForSelector('body[data-ready]', { timeout: 60000 });

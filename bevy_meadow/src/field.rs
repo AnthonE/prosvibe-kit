@@ -23,6 +23,33 @@ const BED: f32 = 8.0;
 /// How much of the tuft's normal a card's tip keeps.
 const TIP: f32 = 0.75;
 
+/// The two lots a meadow is grown in: the one seen all the way out, and the
+/// rest, seen near by only. Far off a third of the tufts cover the ground as
+/// well, seen so low across it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Lot {
+    Far,
+    Near,
+}
+
+impl Lot {
+    pub const ALL: [Lot; 2] = [Lot::Far, Lot::Near];
+    const FAR: f32 = 0.34;
+
+    fn has(self, cell: u32) -> bool {
+        (hash01(cell, 41) < Self::FAR) == (self == Lot::Far)
+    }
+
+    /// Where it has thinned out to nothing, as a share of the meadow's
+    /// distance, and where it starts to.
+    pub fn reach(self) -> (f32, f32) {
+        match self {
+            Lot::Far => (0.65, 1.0),
+            Lot::Near => (0.25, 0.5),
+        }
+    }
+}
+
 /// Somewhere nothing grows, in plan.
 #[derive(Clone, Copy, Debug)]
 pub struct Bare {
@@ -130,9 +157,16 @@ impl Ground {
             && (!self.big.is_empty() || self.bins.contains_key(&b))
     }
 
-    /// The block's tufts as a mesh in the ground's own frame (`back` is the
+    /// The block's tufts of a lot as a mesh in the ground's own frame (`back` is the
     /// world to it), or `None` if none grow there.
-    pub fn grow(&self, block: IVec2, m: &Meadow, bare: &[Bare], back: &Affine3A) -> Option<Mesh> {
+    pub fn grow(
+        &self,
+        block: IVec2,
+        lot: Lot,
+        m: &Meadow,
+        bare: &[Bare],
+        back: &Affine3A,
+    ) -> Option<Mesh> {
         let step = 1.0 / m.density.clamp(0.01, 40.0).sqrt();
         let lo = block.as_vec2() * BLOCK_M;
         let hi = lo + BLOCK_M;
@@ -164,6 +198,9 @@ impl Ground {
             for z in from.y..=to.y {
                 for x in from.x..=to.x {
                     let cell = hash2(x, z, m.seed);
+                    if !lot.has(cell) {
+                        continue;
+                    }
                     let p = (Vec2::new(x as f32, z as f32)
                         + Vec2::new(hash01(cell, 1), hash01(cell, 2)))
                         * step;
@@ -369,7 +406,9 @@ mod tests {
         let mut n = 0;
         for z in g.lo.y..=g.hi.y {
             for x in g.lo.x..=g.hi.x {
-                n += tufts(&g.grow(IVec2::new(x, z), m, bare, &Affine3A::IDENTITY));
+                for lot in Lot::ALL {
+                    n += tufts(&g.grow(IVec2::new(x, z), lot, m, bare, &Affine3A::IDENTITY));
+                }
             }
         }
         n
@@ -402,7 +441,15 @@ mod tests {
         let mesh = Plane3d::default().mesh().size(50_000.0, 50_000.0).build();
         let g = Ground::read(&mesh, &Affine3A::IDENTITY).unwrap();
         assert!(g.bins.is_empty());
-        assert!(tufts(&g.grow(IVec2::new(900, -900), &even(), &[], &Affine3A::IDENTITY)) > 900);
+        assert!(
+            tufts(&g.grow(
+                IVec2::new(900, -900),
+                Lot::Near,
+                &even(),
+                &[],
+                &Affine3A::IDENTITY
+            )) > 600
+        );
     }
 
     #[test]
@@ -440,7 +487,13 @@ mod tests {
         );
         let g = Ground::read(&mesh, &at).unwrap();
         let m = g
-            .grow(block_of(Vec2::new(5.0, -2.0)), &even(), &[], &at.inverse())
+            .grow(
+                block_of(Vec2::new(5.0, -2.0)),
+                Lot::Far,
+                &even(),
+                &[],
+                &at.inverse(),
+            )
             .unwrap();
         let Ok(VertexAttributeValues::Float32x3(pos)) = m.try_attribute(Mesh::ATTRIBUTE_POSITION)
         else {
