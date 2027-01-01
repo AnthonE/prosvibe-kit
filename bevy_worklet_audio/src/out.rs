@@ -15,7 +15,8 @@ mod web {
 
     #[wasm_bindgen(module = "/web/glue.js")]
     extern "C" {
-        fn start(processor: &str, wasm: &[u8]);
+        fn start(processor: &str, wasm: &[u8], play_hidden: bool);
+        fn forget(id: u16);
         fn install(id: u16, name: &str, file: &[u8]);
         fn send(bytes: &[u8]);
         fn running() -> bool;
@@ -27,16 +28,21 @@ mod web {
     }
 
     impl Out {
-        pub fn open() -> Self {
+        pub fn open(play_hidden: bool) -> Self {
             start(
                 include_str!("../web/processor.js"),
                 include_bytes!("../web/mixer.wasm"),
+                play_hidden,
             );
             Self::default()
         }
 
         pub fn install(&mut self, id: u16, clip: &Clip) {
             install(id, &clip.name, &clip.file);
+        }
+
+        pub fn forget(&mut self, id: u16) {
+            forget(id);
         }
 
         pub fn send(&mut self, cmds: &mut [Cmd]) {
@@ -99,7 +105,7 @@ mod native {
     }
 
     impl Out {
-        pub fn open() -> Self {
+        pub fn open(_play_hidden: bool) -> Self {
             let shared = Arc::new(Shared::default());
             let device = match DeviceSinkBuilder::open_default_sink() {
                 Ok(mut d) => {
@@ -117,6 +123,11 @@ mod native {
 
         pub fn install(&mut self, id: u16, clip: &Clip) {
             let clip = clip.pcm.clone();
+            self.send(&mut vec![Cmd::Install { id, clip }]);
+        }
+
+        pub fn forget(&mut self, id: u16) {
+            let clip = mixer::Clip::from_f32(&[], RATE);
             self.send(&mut vec![Cmd::Install { id, clip }]);
         }
 

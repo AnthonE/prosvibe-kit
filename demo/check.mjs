@@ -115,6 +115,16 @@ if (what === 'gaps') {
     ok(await wait(page, `import('./demo.js').then((d) => JSON.parse(d.status()).particles > ${before} + 15)`), `${name}: a ${name === 'phone' ? 'tap' : 'click'} throws`);
     ok(await wait(page, `import('./demo.js').then((d) => JSON.parse(d.status()).sound)`), `${name}: the sound starts`);
     await page.screenshot({ path: join(dir, `page-pops-${name}.png`) });
+    // The tab hidden, as the page sees it: the sound waits with the game.
+    const hide = (state) => page.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    }, state);
+    const sound = (on) => wait(page, `import('./demo.js').then((d) => JSON.parse(d.status()).sound === ${on})`);
+    await hide('hidden');
+    const quiet = await sound(false);
+    await hide('visible');
+    ok(quiet && await sound(true), `${name}: the sound stops in a hidden tab, and comes back`);
     await page.getByRole('link', { name: 'Weathering' }).click();
     await page.waitForSelector('body[data-ready]', { timeout: 60000 });
     await page.waitForTimeout(3000);

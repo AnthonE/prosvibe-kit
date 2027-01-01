@@ -22,6 +22,9 @@ let node = null;
 let failed = false;
 let gestured = -Infinity;
 const clips = [];
+// Each clip number's latest use: a decode that lands after it was given to
+// another is dropped.
+const uses = new Map();
 const waiting = [];
 const held = [];
 const st = { decoded: 0, undecodable: 0, unheard: 0, mixer: null };
@@ -63,7 +66,7 @@ function wake() {
   if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
 }
 
-export function start(processor, wasm) {
+export function start(processor, wasm, playHidden) {
   if (ctx || failed) return;
   // Ours to keep: the wasm this came from may move its memory.
   const bytes = wasm.slice().buffer;
@@ -75,7 +78,10 @@ export function start(processor, wasm) {
   if (!ctx.audioWorklet) return fail('no AudioWorklet here (the page must be on https or localhost)');
   for (const g of GESTURES) addEventListener(g, wake, { capture: true });
   addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && gestured > 0 && !isRunning()) ctx.resume().catch(() => {});
+    // In a hidden tab the game's frames stop, and what it left playing would
+    // go on with nobody to stop it.
+    if (document.visibilityState === 'hidden') { if (!playHidden) ctx.suspend().catch(() => {}); }
+    else if (gestured > 0 && !isRunning()) ctx.resume().catch(() => {});
   });
   ctx.addEventListener('statechange', flushHeld);
   (async () => {
@@ -97,19 +103,30 @@ export function start(processor, wasm) {
   })().catch((e) => fail('the mixer did not start', e));
 }
 
+function put(m) {
+  if (node) node.port.postMessage(m, [m.pcm.buffer]);
+  else clips.push([m, [m.pcm.buffer]]);
+}
+
+/** Let go of clip `id`: nothing goes in its place till it is used again. */
+export function forget(id) {
+  uses.set(id, (uses.get(id) ?? 0) + 1);
+  if (ctx && !failed) put({ kind: 'install', id, rate: RATE, pcm: new Float32Array(0) });
+}
+
 /** Decode a whole sound file, off this thread, into the mixer as clip `id`. */
 export function install(id, name, file) {
   if (!ctx || failed) return;
+  const use = (uses.get(id) ?? 0) + 1;
+  uses.set(id, use);
   ctx.decodeAudioData(file.slice().buffer).then((buf) => {
-    if (failed) return;
+    if (failed || uses.get(id) !== use) return;
     const pcm = new Float32Array(buf.length);
     for (let c = 0; c < buf.numberOfChannels; c++) {
       const ch = buf.getChannelData(c);
       for (let i = 0; i < pcm.length; i++) pcm[i] += ch[i] / buf.numberOfChannels;
     }
-    const m = { kind: 'install', id, rate: buf.sampleRate, pcm };
-    if (node) node.port.postMessage(m, [pcm.buffer]);
-    else clips.push([m, [pcm.buffer]]);
+    put({ kind: 'install', id, rate: buf.sampleRate, pcm });
     st.decoded++;
   }, () => {
     st.undecodable++;

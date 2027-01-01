@@ -17,7 +17,7 @@
 //!
 //! fn main() {
 //!     App::new()
-//!         .add_plugins((DefaultPlugins, WorkletAudioPlugin))
+//!         .add_plugins((DefaultPlugins, WorkletAudioPlugin::default()))
 //!         .add_systems(Startup, |mut commands: Commands, assets: Res<AssetServer>| {
 //!             commands.insert_resource(Zap(assets.load("zap.ogg")));
 //!         })
@@ -30,7 +30,9 @@
 //! }
 //! ```
 
-pub mod mixer;
+// The game's own mixer, copied whole (`sync.sh`): not this crate's API.
+#[allow(dead_code)]
+mod mixer;
 mod out;
 
 use std::collections::{HashMap, HashSet};
@@ -45,7 +47,21 @@ pub use mixer::{CLIPS, LOOPS, VOICES};
 
 /// Adds the [`Audio`] resource, the [`Clip`] asset and [`LoopingSound`].
 /// After `DefaultPlugins`.
-pub struct WorkletAudioPlugin;
+#[derive(Clone, Copy, Debug, Default)]
+#[non_exhaustive]
+pub struct WorkletAudioPlugin {
+    /// Go on playing while the page is in a tab nobody is looking at. A
+    /// browser stops the game's frames there, so its loops would drone on
+    /// with nobody to stop them: off, the sound waits with the game.
+    pub play_hidden: bool,
+}
+
+impl WorkletAudioPlugin {
+    pub fn play_hidden(mut self, play: bool) -> Self {
+        self.play_hidden = play;
+        self
+    }
+}
 
 /// The set the frame's sounds are sent in, in `PostUpdate` after transforms.
 #[derive(SystemSet, Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -56,7 +72,7 @@ impl Plugin for WorkletAudioPlugin {
         app.init_asset::<Clip>()
             .register_asset_loader(ClipLoader)
             .insert_resource(Audio::default())
-            .insert_non_send(out::Out::open())
+            .insert_non_send(out::Out::open(self.play_hidden))
             .add_systems(
                 PostUpdate,
                 (install, follow, flush)
@@ -238,6 +254,10 @@ pub struct Loop {
 
 struct Running {
     run: u32,
+    /// Kept, so a clip asked for by path isn't let go before it has loaded.
+    clip: Handle<Clip>,
+    /// The mixer has been told to start it: once its clip is there.
+    held: bool,
     sound: Sound,
     sent: Option<Place>,
 }
@@ -245,10 +265,12 @@ struct Running {
 /// Plays sounds. Take it as `ResMut<Audio>` in any system.
 #[derive(Resource)]
 pub struct Audio {
+    /// The clips the mixer holds, and the numbers it holds none under.
     ids: HashMap<AssetId<Clip>, u16>,
+    free: Vec<u16>,
     full: bool,
     cmds: Vec<Cmd>,
-    shots: Vec<(u16, Sound)>,
+    shots: Vec<(AssetId<Clip>, Sound)>,
     loops: Vec<Option<Running>>,
     /// The slot to look at next, so one just stopped has time to fade.
     next: usize,
@@ -260,6 +282,7 @@ impl Default for Audio {
     fn default() -> Self {
         Self {
             ids: HashMap::new(),
+            free: (0..CLIPS as u16).rev().collect(),
             full: false,
             cmds: Vec::new(),
             shots: Vec::new(),
@@ -276,16 +299,13 @@ impl Audio {
     /// worse than never for a gunshot. Past [`VOICES`] at once the quietest
     /// gives way.
     pub fn play(&mut self, clip: &Handle<Clip>, sound: Sound) {
-        if let Some(id) = self.id(clip.id()) {
-            self.shots.push((id, sound));
-        }
+        self.shots.push((clip.id(), sound));
     }
 
     /// Start a clip looping; if it is still loading, it starts when it
     /// lands. `None` if [`LOOPS`] are running already. See [`LoopingSound`]
     /// for one that belongs to an entity.
     pub fn start(&mut self, clip: &Handle<Clip>, sound: Sound) -> Option<Loop> {
-        let id = self.id(clip.id())?;
         let slot = (0..LOOPS)
             .map(|i| (self.next + i) % LOOPS)
             .find(|i| self.loops[*i].is_none())?;
@@ -293,14 +313,10 @@ impl Audio {
         self.runs = self.runs.wrapping_add(1);
         self.loops[slot] = Some(Running {
             run: self.runs,
+            clip: clip.clone(),
+            held: false,
             sound,
             sent: None,
-        });
-        // In from silence: the flush moves it to where it belongs.
-        self.cmds.push(Cmd::Hold {
-            slot: slot as u8,
-            clip: id,
-            at: Place::centre(0.0),
         });
         Some(Loop {
             slot: slot as u8,
@@ -319,8 +335,9 @@ impl Audio {
     /// fine.
     pub fn stop(&mut self, l: Loop) {
         if self.find(l).is_some() {
-            self.loops[l.slot as usize] = None;
-            self.cmds.push(Cmd::Stop { slot: l.slot });
+            if let Some(Running { held: true, .. }) = self.loops[l.slot as usize].take() {
+                self.cmds.push(Cmd::Stop { slot: l.slot });
+            }
         }
     }
 
@@ -347,20 +364,20 @@ impl Audio {
         if let Some(id) = self.ids.get(&asset) {
             return Some(*id);
         }
-        if self.ids.len() >= CLIPS {
+        let Some(id) = self.free.pop() else {
             if !self.full {
                 warn!("bevy_worklet_audio holds {CLIPS} clips; the rest are silent");
                 self.full = true;
             }
             return None;
-        }
-        let id = self.ids.len() as u16;
+        };
         self.ids.insert(asset, id);
         Some(id)
     }
 }
 
-/// Hand the mixer each clip as it loads, and again when its file changes.
+/// Hand the mixer each clip as it loads, and again when its file changes, and
+/// have it let go of what the game has.
 fn install(
     mut events: MessageReader<AssetEvent<Clip>>,
     clips: Res<Assets<Clip>>,
@@ -368,48 +385,74 @@ fn install(
     mut out: NonSendMut<out::Out>,
 ) {
     for e in events.read() {
-        let (AssetEvent::Added { id } | AssetEvent::Modified { id }) = e else {
-            continue;
-        };
-        if let (Some(clip), Some(n)) = (clips.get(*id), audio.id(*id)) {
-            out.install(n, clip);
+        match e {
+            AssetEvent::Added { id } | AssetEvent::Modified { id } => {
+                if let (Some(clip), Some(n)) = (clips.get(*id), audio.id(*id)) {
+                    out.install(n, clip);
+                }
+            }
+            AssetEvent::Removed { id } => {
+                // What is playing it plays on to its end.
+                if let Some(n) = audio.ids.remove(id) {
+                    out.forget(n);
+                    audio.free.insert(0, n);
+                }
+            }
+            _ => {}
         }
     }
 }
 
-/// Keep each [`LoopingSound`]'s loop where its entity is.
+/// How much louder a loop must be than one that is playing to take its place.
+const TAKEOVER: f32 = 1.3;
+
+/// Keep each [`LoopingSound`]'s loop where its entity is. With more of them
+/// than there are loops, the loudest at the ear play.
 fn follow(
     mut audio: ResMut<Audio>,
     mut ours: Local<HashMap<Entity, (AssetId<Clip>, Loop)>>,
+    mut wanted: Local<Vec<(f32, Entity)>>,
     q: Query<(Entity, &LoopingSound, &GlobalTransform)>,
+    ears: Query<&GlobalTransform, With<Ear>>,
 ) {
-    let mut seen = HashSet::with_capacity(ours.len());
+    let ear = ears.iter().next().copied().unwrap_or_default();
+    let here = |l: &LoopingSound, gt: &GlobalTransform| Sound {
+        at: Some(gt.translation()),
+        ..l.sound
+    };
+    wanted.clear();
     for (e, l, gt) in &q {
-        seen.insert(e);
-        let sound = Sound {
-            at: Some(gt.translation()),
-            ..l.sound
-        };
-        match ours.get(&e) {
-            Some((clip, run)) if *clip == l.clip.id() => audio.set(*run, sound),
-            old => {
-                if let Some((_, run)) = old {
-                    audio.stop(*run);
-                }
-                match audio.start(&l.clip, sound) {
-                    Some(run) => ours.insert(e, (l.clip.id(), run)),
-                    None => ours.remove(&e),
-                };
-            }
+        let p = here(l, gt).place(&ear);
+        let loud = p.l + p.r;
+        if loud > 0.0 {
+            let playing = ours.contains_key(&e);
+            wanted.push((if playing { loud * TAKEOVER } else { loud }, e));
         }
     }
-    ours.retain(|e, (_, run)| {
-        let keep = seen.contains(e);
-        if !keep {
+    // What the game started by hand keeps its own.
+    let by_hand = (audio.loops.iter().flatten().count()).saturating_sub(ours.len());
+    let room = LOOPS.saturating_sub(by_hand);
+    if wanted.len() > room {
+        wanted.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        wanted.truncate(room);
+    }
+    let keep: HashSet<Entity> = wanted.iter().map(|(_, e)| *e).collect();
+    ours.retain(|e, (clip, run)| {
+        let stays = keep.contains(e) && q.get(*e).is_ok_and(|(_, l, _)| l.clip.id() == *clip);
+        if !stays {
             audio.stop(*run);
         }
-        keep
+        stays
     });
+    for e in &keep {
+        let Ok((_, l, gt)) = q.get(*e) else { continue };
+        let sound = here(l, gt);
+        if let Some((_, run)) = ours.get(e) {
+            audio.set(*run, sound);
+        } else if let Some(run) = audio.start(&l.clip, sound) {
+            ours.insert(*e, (l.clip.id(), run));
+        }
+    }
 }
 
 /// Place the frame's sounds around the ear and send them.
@@ -421,6 +464,9 @@ fn flush(
     let ear = ears.iter().next().copied().unwrap_or_default();
     let audio = &mut *audio;
     for (clip, s) in audio.shots.drain(..) {
+        let Some(&clip) = audio.ids.get(&clip) else {
+            continue;
+        };
         audio.cmds.push(Cmd::Play {
             clip,
             at: s.place(&ear),
@@ -429,6 +475,18 @@ fn flush(
     }
     for (slot, r) in audio.loops.iter_mut().enumerate() {
         let Some(r) = r else { continue };
+        if !r.held {
+            let Some(&clip) = audio.ids.get(&r.clip.id()) else {
+                continue;
+            };
+            r.held = true;
+            // In from silence; the move below puts it where it belongs.
+            audio.cmds.push(Cmd::Hold {
+                slot: slot as u8,
+                clip,
+                at: Place::centre(0.0),
+            });
+        }
         let at = r.sound.place(&ear);
         if r.sent != Some(at) {
             r.sent = Some(at);
@@ -501,5 +559,102 @@ mod tests {
         let heir = all.iter().find(|l| l.slot == first.slot).unwrap();
         a.stop(first);
         assert!(a.find(*heir).is_some());
+    }
+
+    /// An app with the systems and no sound card needed.
+    fn app() -> App {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            TransformPlugin,
+            WorkletAudioPlugin::default(),
+        ));
+        app.world_mut().spawn((Ear, Transform::default()));
+        app
+    }
+
+    fn clip(app: &mut App) -> Handle<Clip> {
+        app.world_mut().resource_mut::<Assets<Clip>>().add(Clip {
+            pcm: mixer::Clip::from_f32(&[0.5; 64], mixer::RATE),
+        })
+    }
+
+    #[test]
+    fn of_too_many_loops_the_near_ones_play() {
+        let mut app = app();
+        let clip = clip(&mut app);
+        // The far ones first, and more of them than there are loops.
+        for i in (0..LOOPS + 20).rev() {
+            app.world_mut().spawn((
+                Transform::from_xyz(i as f32 * 0.5 + 3.0, 0.0, 0.0),
+                LoopingSound::new(clip.clone(), Sound::default().range(1.0, 500.0)),
+            ));
+        }
+        app.update();
+        let far = |app: &App| {
+            let a = app.world().resource::<Audio>();
+            a.loops
+                .iter()
+                .flatten()
+                .map(|r| r.sound.at.unwrap().x)
+                .fold(0.0, f32::max)
+        };
+        let nearest = (LOOPS - 1) as f32 * 0.5 + 3.0;
+        assert_eq!(far(&app), nearest);
+        app.update();
+        assert_eq!(far(&app), nearest);
+        let audio = app.world().resource::<Audio>();
+        assert!(audio.loops.iter().all(|r| r.as_ref().unwrap().held));
+    }
+
+    #[test]
+    fn a_loop_nobody_can_hear_holds_no_place() {
+        let mut app = app();
+        let clip = clip(&mut app);
+        let e = app
+            .world_mut()
+            .spawn((
+                Transform::from_xyz(90.0, 0.0, 0.0),
+                LoopingSound::new(clip, Sound::default().range(1.0, 50.0)),
+            ))
+            .id();
+        let running = |app: &App| app.world().resource::<Audio>().loops.iter().flatten().count();
+        app.update();
+        assert_eq!(running(&app), 0);
+        app.world_mut().get_mut::<Transform>(e).unwrap().translation.x = 10.0;
+        app.update();
+        assert_eq!(running(&app), 1);
+        app.world_mut().despawn(e);
+        app.update();
+        assert_eq!(running(&app), 0);
+    }
+
+    #[test]
+    fn a_dropped_clip_gives_its_number_back() {
+        let mut app = app();
+        for _ in 0..3 {
+            let all: Vec<_> = (0..CLIPS).map(|_| clip(&mut app)).collect();
+            app.update();
+            app.update();
+            let a = app.world().resource::<Audio>();
+            assert_eq!((a.ids.len(), a.full), (CLIPS, false));
+            drop(all);
+            app.update();
+            app.update();
+            assert_eq!(app.world().resource::<Audio>().ids.len(), 0);
+        }
+    }
+
+    #[test]
+    fn a_loop_keeps_its_clip_while_it_loads() {
+        let mut a = Audio::default();
+        let store = Assets::<Clip>::default();
+        let handle = store.reserve_handle();
+        let weak = handle.id();
+        let run = a.start(&handle, Sound::default()).unwrap();
+        drop(handle);
+        assert_eq!(a.find(run).unwrap().clip.id(), weak);
+        assert!(a.find(run).unwrap().clip.is_strong());
     }
 }

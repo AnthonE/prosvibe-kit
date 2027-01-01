@@ -26,13 +26,20 @@
 //! The pool, the sprites and the recipes are the ones the game Gates draws
 //! its own effects with.
 
-pub mod atlas;
+// The game's own files, copied whole (`sync.sh`): not this crate's API.
+#[allow(dead_code)]
+mod atlas;
 mod draw;
-pub mod pool;
+#[allow(dead_code)]
+mod pool;
 mod presets;
-pub mod recipe;
-pub mod v3;
+#[allow(dead_code)]
+mod recipe;
+#[allow(dead_code)]
+mod v3;
 
+use bevy::asset::AssetEventSystems;
+use bevy::camera::visibility::VisibilitySystems;
 use bevy::prelude::*;
 
 pub use pool::Orient;
@@ -78,13 +85,19 @@ impl Plugin for PopFxPlugin {
             (draw::flare, draw::draw)
                 .chain()
                 .in_set(PopFxSet)
-                .after(TransformSystems::Propagate),
+                .after(TransformSystems::Propagate)
+                // Or a frame's particles are drawn round the next one's
+                // camera, and a muzzle's light misses its brightest frame.
+                .before(VisibilitySystems::VisibilityPropagate)
+                .before(AssetEventSystems),
         );
     }
 }
 
 /// Put this on the camera the particles face. Without it they face the first
-/// active [`Camera3d`].
+/// active [`Camera3d`], so mark the player's if there is a minimap or a
+/// portrait beside it. They face one camera: in split screen the others see
+/// them turned.
 #[derive(Component, Default, Clone, Copy, Debug)]
 pub struct PopFxCamera;
 
@@ -199,6 +212,9 @@ impl PopFx {
 
     /// Flare a light: the free one, or the one closest to out.
     pub fn flash(&mut self, def: Flash, how: Throw) {
+        if !how.at.is_finite() || !how.dir.is_finite() {
+            return;
+        }
         let left = |f: &Option<Flare>| f.map_or(0.0, |f| f.left);
         let Some(slot) = self
             .flares

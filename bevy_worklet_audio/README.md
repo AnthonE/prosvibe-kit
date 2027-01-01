@@ -13,7 +13,7 @@ bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
 use bevy::prelude::*;
 use bevy_worklet_audio::{Audio, Clip, Ear, LoopingSound, Sound, WorkletAudioPlugin};
 
-App::new().add_plugins((DefaultPlugins, WorkletAudioPlugin));
+App::new().add_plugins((DefaultPlugins, WorkletAudioPlugin::default()));
 
 // Once:
 audio.play(&zap, Sound::at(enemy).volume(0.6).pitch(1.1));
@@ -44,13 +44,14 @@ A steady hum in Chromium, every frame held up, measured at the speakers
 | 60 ms | 46% | 44 ms | 0% |
 | 150 ms | 74% | 145 ms | 0% |
 
-It needs no `SharedArrayBuffer`, so no special headers. There is nothing to
-copy beside your game either: the module is inside the crate. On the desktop
+It needs no `SharedArrayBuffer`, so no special headers. There is no
+file to fetch either: the module is inside the crate. On the desktop
 the same mixer runs in the sound card's callback.
 
 ## What it does
 
-- 40 one-shots and 32 loops at once. Past that the quietest gives way.
+- 40 one-shots and 32 loops at once. Past that the quietest gives way: put a
+  `LoopingSound` on all eighty torches, and the ones you can hear play.
 - Left and right, distance, pitch, a low-pass (`muffle`), a delayed start.
 - A limiter, so a pile-up of explosions doesn't crackle.
 - Loops never click when they start, stop or move.
@@ -60,7 +61,12 @@ the same mixer runs in the sound card's callback.
 - A browser plays nothing until the first click or key. Sounds asked for
   before that are dropped and loops wait; `audio.running()` says when it is on.
 - Clips are held in memory, decoded and in mono: effects and loops, not an
-  hour of music. 512 of them.
+  hour of music. 512 at once; one you drop is let go.
+- Ship the `snippets/` folder that `wasm-bindgen` writes beside your game's
+  `.js` (Trunk and the Bevy CLI do it for you), and build with
+  `--target web` or a bundler.
+- In a hidden tab the sound pauses with the game.
+  `WorkletAudioPlugin::default().play_hidden(true)` plays on.
 - `.wav` and `.mp3` decode in every browser. `.ogg` needs Safari 18.4 or later.
 - Turn Bevy's own `bevy_audio` feature off if nothing else uses it.
 - The page must be on https or localhost, as for any audio worklet.

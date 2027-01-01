@@ -25,7 +25,7 @@ struct Sounds {
 const FIRE: Vec3 = Vec3::new(-3.2, 0.15, -1.5);
 
 pub fn plugin(app: &mut App) {
-    app.add_plugins((PopFxPlugin::default(), WorkletAudioPlugin))
+    app.add_plugins((PopFxPlugin::default(), WorkletAudioPlugin::default()))
         .insert_resource(ClearColor(Color::srgb(0.06, 0.07, 0.1)))
         .add_systems(Startup, setup)
         .add_systems(Update, (throw, burn, status, stall));

@@ -31,7 +31,7 @@
 //!
 //! From the shader the arena game oneshot wears on its walls.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bevy::asset::{embedded_asset, AssetEventSystems};
 use bevy::mesh::{MeshTag, VertexAttributeValues};
@@ -50,8 +50,10 @@ impl Plugin for WeatheredPlugin {
             .init_resource::<Made>()
             .add_systems(
                 PostUpdate,
-                (inherit, undress, dress, follow_base)
+                (inherit, undress, remesh, dress, follow_base)
                     .chain()
+                    // A thing's own number comes from where it stands.
+                    .after(TransformSystems::Propagate)
                     .before(AssetEventSystems),
             );
     }
@@ -83,6 +85,7 @@ pub struct Courses {
 
 /// What shape wears at its edges.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Edges {
     /// A box if the mesh is one; anything else wears nowhere.
     #[default]
@@ -431,7 +434,8 @@ impl Weathered {
 }
 
 /// Weathers every mesh under it: put it where you put a glTF's scene. A mesh
-/// with a [`Weathered`] of its own keeps it.
+/// with a [`Weathered`] of its own keeps it, and one you take it off stays
+/// plain. Change this to change them all; remove it and they are plain again.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct WeatheredScene(pub Weathered);
 
@@ -490,6 +494,11 @@ impl MaterialExtension for WeatherExtension {
     fn deferred_fragment_shader() -> ShaderRef {
         SHADER.into()
     }
+
+    /// A see-through thing is blended the plain way.
+    fn enable_oit() -> bool {
+        false
+    }
 }
 
 /// How big a mesh is, and whether it is a box.
@@ -541,12 +550,21 @@ struct Dressed {
     base: Handle<StandardMaterial>,
 }
 
+/// Its mesh changed: dress it again once the new one has loaded.
+#[derive(Component)]
+struct Remeshed;
+
+/// It had its [`Weathered`] from a [`WeatheredScene`].
+#[derive(Component)]
+struct Inherited;
+
 /// The materials made so far, so a hundred crates share one. Ids, not
 /// handles: one nothing wears any more is let go.
 #[derive(Resource, Default)]
 struct Made(HashMap<(AssetId<StandardMaterial>, [u32; 44]), AssetId<WeatheredMaterial>>);
 
-/// Hand a [`WeatheredScene`]'s weather to the meshes under it, as they come.
+/// Hand a [`WeatheredScene`]'s weather to the meshes under it, once each, and
+/// keep them to it.
 fn inherit(
     mut commands: Commands,
     fresh: Query<
@@ -554,44 +572,98 @@ fn inherit(
         (
             Added<MeshMaterial3d<StandardMaterial>>,
             Without<Weathered>,
-            Without<Dressed>,
+            Without<Inherited>,
         ),
     >,
-    bare: Query<(), (With<MeshMaterial3d<StandardMaterial>>, Without<Weathered>)>,
+    bare: Query<
+        (),
+        (
+            With<MeshMaterial3d<StandardMaterial>>,
+            Without<Weathered>,
+            Without<Inherited>,
+        ),
+    >,
+    theirs: Query<Has<Weathered>, With<Inherited>>,
     parents: Query<&ChildOf>,
     scenes: Query<&WeatheredScene>,
-    new_scenes: Query<(Entity, &WeatheredScene), Added<WeatheredScene>>,
+    changed: Query<Entity, Changed<WeatheredScene>>,
+    mut gone: RemovedComponents<WeatheredScene>,
     children: Query<&Children>,
 ) {
-    for e in &fresh {
-        if let Some(s) = std::iter::once(e)
+    // The nearest scene above is the one that counts.
+    let scene_of = |e: Entity| {
+        std::iter::once(e)
             .chain(parents.iter_ancestors(e))
-            .find_map(|a| scenes.get(a).ok())
-        {
-            commands.entity(e).insert(s.0);
+            .find(|a| scenes.contains(*a))
+    };
+    for e in &fresh {
+        if let Some(s) = scene_of(e).and_then(|s| scenes.get(s).ok()) {
+            commands.entity(e).try_insert((s.0, Inherited));
         }
     }
-    for (root, s) in &new_scenes {
+    for root in changed.iter().chain(gone.read()) {
         for e in std::iter::once(root).chain(children.iter_descendants(root)) {
-            if bare.contains(e) && !fresh.contains(e) {
-                commands.entity(e).insert(s.0);
+            let scene = scene_of(e);
+            if scene.is_some_and(|s| s != root) || fresh.contains(e) {
+                continue;
+            }
+            let weather = scene.and_then(|s| scenes.get(s).ok());
+            match (weather, theirs.get(e)) {
+                // One it was taken off by hand stays plain.
+                (Some(_), Ok(false)) => {}
+                (Some(s), Ok(true)) => {
+                    commands.entity(e).try_insert(s.0);
+                }
+                (Some(s), Err(_)) if bare.contains(e) => {
+                    commands.entity(e).try_insert((s.0, Inherited));
+                }
+                (None, Ok(_)) => {
+                    commands.entity(e).try_remove::<(Weathered, Inherited)>();
+                }
+                _ => {}
             }
         }
     }
 }
 
-/// Give back the plain material when [`Weathered`] is taken off.
+/// Give back the plain material when [`Weathered`] is taken off, unless it
+/// has been given another.
 fn undress(
     mut commands: Commands,
     mut gone: RemovedComponents<Weathered>,
-    q: Query<&Dressed, Without<Weathered>>,
+    q: Query<(&Dressed, Has<MeshMaterial3d<StandardMaterial>>), Without<Weathered>>,
 ) {
     for e in gone.read() {
-        if let Ok(d) = q.get(e) {
-            commands
-                .entity(e)
-                .remove::<(Dressed, MeshMaterial3d<WeatheredMaterial>)>()
-                .insert(MeshMaterial3d(d.base.clone()));
+        let Ok((d, given)) = q.get(e) else { continue };
+        let base = d.base.clone();
+        let mut e = commands.entity(e);
+        e.try_remove::<(Dressed, Remeshed, MeshMaterial3d<WeatheredMaterial>)>();
+        if !given {
+            e.try_insert(MeshMaterial3d(base));
+        }
+    }
+}
+
+/// Mark what has another mesh, or whose mesh was edited.
+fn remesh(
+    mut commands: Commands,
+    mut events: MessageReader<AssetEvent<Mesh>>,
+    swapped: Query<Entity, (With<Dressed>, Changed<Mesh3d>)>,
+    all: Query<(Entity, &Mesh3d), With<Dressed>>,
+) {
+    let edited: HashSet<AssetId<Mesh>> = events
+        .read()
+        .filter_map(|e| match e {
+            AssetEvent::Modified { id } => Some(*id),
+            _ => None,
+        })
+        .collect();
+    for e in &swapped {
+        commands.entity(e).try_insert(Remeshed);
+    }
+    if !edited.is_empty() {
+        for (e, _) in all.iter().filter(|(_, m)| edited.contains(&m.0.id())) {
+            commands.entity(e).try_insert(Remeshed);
         }
     }
 }
@@ -599,7 +671,7 @@ fn undress(
 type Undressed = Or<(
     Without<Dressed>,
     Changed<Weathered>,
-    Changed<Mesh3d>,
+    With<Remeshed>,
     // Given a new plain material since.
     With<MeshMaterial3d<StandardMaterial>>,
 )>;
@@ -655,10 +727,10 @@ fn dress(
             made.0.retain(|_, m| weathered.contains(*m));
         }
         let mut e = commands.entity(e);
-        e.remove::<MeshMaterial3d<StandardMaterial>>()
-            .insert((MeshMaterial3d(handle), Dressed { base: base.clone() }));
+        e.try_remove::<(MeshMaterial3d<StandardMaterial>, Remeshed)>()
+            .try_insert((MeshMaterial3d(handle), Dressed { base: base.clone() }));
         if !tagged {
-            e.insert(MeshTag::new(tag(gt.translation())));
+            e.try_insert(MeshTag::new(tag(gt.translation())));
         }
     }
 }

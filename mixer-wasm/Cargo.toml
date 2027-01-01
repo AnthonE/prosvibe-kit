@@ -8,3 +8,6 @@ description = "bevy_worklet_audio's mixer as the small module a browser's audio 
 
 [lib]
 crate-type = ["cdylib"]
+
+[lints]
+workspace = true

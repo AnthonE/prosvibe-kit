@@ -36,7 +36,7 @@ fn quads(app: &mut App) -> Vec<usize> {
 
 #[test]
 fn every_effect_flies_then_dies_and_the_mesh_shrinks_back() {
-    for what in Pop::ALL {
+    for &what in Pop::ALL {
         let mut app = app(1024, 512);
         app.world_mut()
             .resource_mut::<PopFx>()
@@ -71,6 +71,7 @@ fn nothing_is_thrown_at_nan() {
     let mut app = app(64, 64);
     let mut fx = app.world_mut().resource_mut::<PopFx>();
     fx.pop(Pop::Sparks, Vec3::NAN);
+    fx.pop(Pop::Explosion, Vec3::NAN);
     fx.emit(
         &Recipe::BASE,
         true,
@@ -78,6 +79,44 @@ fn nothing_is_thrown_at_nan() {
         Throw::at(Vec3::ZERO).toward(Vec3::NAN),
     );
     assert_eq!(fx.live(), 0);
+    app.update();
+    let lit = app
+        .world_mut()
+        .query_filtered::<&Visibility, With<PointLight>>()
+        .iter(app.world())
+        .filter(|v| **v != Visibility::Hidden)
+        .count();
+    assert_eq!(lit, 0);
+}
+
+/// A minimap's camera beside the player's: the first is faced, or the marked.
+#[test]
+fn they_face_the_first_camera_or_the_marked_one() {
+    let mut app = app(64, 64);
+    let map = app
+        .world_mut()
+        .spawn((Camera3d::default(), Transform::from_xyz(0.0, 90.0, 0.0)))
+        .id();
+    let anchor = |app: &mut App| {
+        app.world_mut()
+            .resource_mut::<PopFx>()
+            .pop(Pop::Sparks, Vec3::ZERO);
+        app.update();
+        app.update();
+        app.world_mut()
+            .query::<(&Name, &Transform)>()
+            .iter(app.world())
+            .find(|(n, _)| n.as_str() == "popfx glow")
+            .unwrap()
+            .1
+            .translation
+            .y
+    };
+    assert_eq!(anchor(&mut app), 0.0);
+    app.world_mut()
+        .entity_mut(map)
+        .insert(bevy_popfx::PopFxCamera);
+    assert_eq!(anchor(&mut app), 90.0);
 }
 
 #[test]

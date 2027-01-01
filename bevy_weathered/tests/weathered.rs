@@ -129,3 +129,113 @@ fn it_follows_the_plain_material_and_takes_a_new_one() {
     assert_eq!(color(&app), Color::srgb(1.0, 0.0, 0.0));
     assert!(app.world().get::<Plain>(e).is_none());
 }
+
+#[test]
+fn a_scene_can_be_changed_taken_off_and_have_one_taken_out() {
+    let mut app = app();
+    let b = box_and_paint(&mut app);
+    let scene = app
+        .world_mut()
+        .spawn((Transform::default(), WeatheredScene(Weathered::paint())))
+        .id();
+    let wall = app.world_mut().spawn((b.clone(), ChildOf(scene))).id();
+    let window = app.world_mut().spawn((b.clone(), ChildOf(scene))).id();
+    app.update();
+    let first = worn(&app, wall).unwrap();
+
+    app.world_mut().entity_mut(window).remove::<Weathered>();
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(worn(&app, window), None);
+    assert!(app.world().get::<Plain>(window).is_some());
+
+    app.world_mut().get_mut::<WeatheredScene>(scene).unwrap().0 = Weathered::rock();
+    app.update();
+    assert_ne!(worn(&app, wall).unwrap(), first);
+    assert_eq!(worn(&app, window), None);
+
+    app.world_mut().entity_mut(scene).remove::<WeatheredScene>();
+    app.update();
+    app.update();
+    assert_eq!(worn(&app, wall), None);
+    assert!(app.world().get::<Plain>(wall).is_some());
+}
+
+#[test]
+fn a_new_material_given_as_it_is_taken_off_is_kept() {
+    let mut app = app();
+    let b = box_and_paint(&mut app);
+    let e = app.world_mut().spawn((b.clone(), Weathered::paint())).id();
+    app.update();
+    let new = box_and_paint(&mut app).1;
+    app.world_mut()
+        .entity_mut(e)
+        .remove::<Weathered>()
+        .insert(new.clone());
+    app.update();
+    assert_eq!(app.world().get::<Plain>(e).unwrap().0, new.0);
+    assert_eq!(worn(&app, e), None);
+}
+
+#[test]
+fn a_mesh_that_loads_later_is_measured_when_it_does() {
+    let mut app = app();
+    let b = box_and_paint(&mut app);
+    let e = app.world_mut().spawn((b, Weathered::paint())).id();
+    app.update();
+    let small = worn(&app, e).unwrap();
+    let late = app.world().resource::<Assets<Mesh>>().reserve_handle();
+    app.world_mut().get_mut::<Mesh3d>(e).unwrap().0 = late.clone();
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(worn(&app, e).unwrap(), small);
+    app.world_mut()
+        .resource_mut::<Assets<Mesh>>()
+        .insert(late.id(), Cuboid::from_length(5.0).into())
+        .unwrap();
+    app.update();
+    let big = worn(&app, e).unwrap();
+    assert_ne!(big, small);
+
+    // And one edited in place.
+    *app.world_mut()
+        .resource_mut::<Assets<Mesh>>()
+        .get_mut(&late)
+        .unwrap() = Cuboid::from_length(9.0).into();
+    app.update();
+    app.update();
+    assert_ne!(worn(&app, e).unwrap(), big);
+}
+
+/// Spawned while the game runs, before anything has worked out where they
+/// are.
+#[test]
+fn no_two_get_the_same_number() {
+    use bevy::mesh::MeshTag;
+    let mut app = app();
+    let b = box_and_paint(&mut app);
+    app.add_systems(
+        Update,
+        move |mut commands: Commands, mut done: Local<bool>| {
+            if !std::mem::replace(&mut *done, true) {
+                for x in 0..8 {
+                    commands.spawn((
+                        b.clone(),
+                        Weathered::paint(),
+                        Transform::from_xyz(x as f32, 0.0, 0.0),
+                    ));
+                }
+            }
+        },
+    );
+    app.update();
+    let tags: std::collections::HashSet<u32> = app
+        .world_mut()
+        .query::<&MeshTag>()
+        .iter(app.world())
+        .map(|t| t.value)
+        .collect();
+    assert_eq!(tags.len(), 8);
+}

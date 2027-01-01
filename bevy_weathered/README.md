@@ -74,6 +74,7 @@ make two asset packs look like one game.
 - While it is on, the entity has a `MeshMaterial3d<WeatheredMaterial>` in place
   of its `StandardMaterial`. Change the `StandardMaterial` asset and it
   follows; or insert a new one.
+- Not for characters: on a skinned mesh the stains swim as it moves.
 - It sets a `MeshTag` on the entity if there isn't one.
 - It is a longer shader than the plain one. Over a whole screen on a weak GPU,
   turn down the resolution first.

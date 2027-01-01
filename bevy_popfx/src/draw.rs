@@ -93,10 +93,10 @@ pub(crate) fn draw(
     let dt = time.delta_secs().min(MAX_DT);
     fx.glow.step(dt);
     fx.soft.step(dt);
-    let Some((_, eye, _)) = cams
-        .iter()
-        .filter(|(c, _, _)| c.is_active)
-        .max_by_key(|(_, _, marked)| *marked)
+    let active = || cams.iter().filter(|(c, _, _)| c.is_active);
+    let Some((_, eye, _)) = active()
+        .find(|(_, _, marked)| *marked)
+        .or_else(|| active().next())
     else {
         return;
     };

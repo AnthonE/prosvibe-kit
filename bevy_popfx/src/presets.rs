@@ -25,6 +25,7 @@ pub mod cell {
 
 /// A ready-made effect.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[non_exhaustive]
 pub enum Pop {
     /// A bullet or blade on metal: a shower of sparks and a flash.
     Sparks,
@@ -53,7 +54,7 @@ pub enum Pop {
 }
 
 impl Pop {
-    pub const ALL: [Pop; 12] = [
+    pub const ALL: &'static [Pop] = &[
         Pop::Sparks,
         Pop::Dust,
         Pop::Plume,
@@ -130,6 +131,7 @@ macro_rules! layers {
         /// One kind of particle an effect throws. Its name is what
         /// [`PopFx::tune`](crate::PopFx::tune) calls it.
         #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+        #[non_exhaustive]
         pub enum Layer { $($(#[$doc])* $name),* }
 
         impl Layer {

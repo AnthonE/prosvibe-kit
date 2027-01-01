@@ -9,7 +9,7 @@
 import bevy_pbr::{
     render::{
         mesh_functions::{get_world_from_local, get_tag},
-        pbr_functions::alpha_discard,
+        pbr_functions::{alpha_discard, winding_corrected_front_facing},
         pbr_fragment::pbr_input_from_standard_material,
     },
     decal::clustered::apply_decals,
@@ -26,6 +26,9 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
 };
+
+@if(VISIBILITY_RANGE_DITHER)
+import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
 struct Weather {
     // x how far the mottle swings, y how far one thing's value strays from
@@ -180,6 +183,9 @@ fn courses(l: vec3<f32>, n: vec3<f32>, h: vec3<f32>, shape: f32, px: f32) -> vec
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+@if(VISIBILITY_RANGE_DITHER)
+    visibility_range_dither(in.position, in.visibility_range_dither);
+
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
@@ -208,7 +214,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // The face's own normal: the masks ask which way it faces, not which way
     // its map bumps.
     var ng = normalize(in.world_normal);
-    if !is_front {
+    if !winding_corrected_front_facing(pbr_input.flags, is_front) {
         ng = -ng;
     }
     let ln = vec3<f32>(dot(ng, ax), dot(ng, ay), dot(ng, az));
