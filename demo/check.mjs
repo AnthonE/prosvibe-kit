@@ -172,6 +172,49 @@ if (what === 'gaps') {
     await page.screenshot({ path: join(dir, `page-plain-${name}.png`) });
     const off = await grain(page, clip);
     ok(off < on * 0.6, `${name}: the weather comes off (wall detail ${on.toFixed(2)} → ${off.toFixed(2)})`);
+    // The player: taken by a click or a thumb, walked, jumped, let go.
+    await page.getByRole('link', { name: 'Player' }).click();
+    await page.waitForSelector('body[data-ready]', { timeout: 60000 });
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: join(dir, `page-run-${name}.png`) });
+    const me = () => page.evaluate(() => import('./demo.js').then((d) => JSON.parse(d.status())));
+    const is = (test) => wait(page, `import('./demo.js').then((d) => { const s = JSON.parse(d.status()); return ${test}; })`);
+    if (name === 'desktop') {
+      await page.keyboard.down('KeyW');
+      ok(await is('s.at[2] < 5'), `${name}: W walks`);
+      await page.keyboard.up('KeyW');
+      await page.mouse.click(width / 2, height * 0.6, { delay: 300 });
+      const took = await is('s.locked');
+      const eye = (await me()).eye;
+      await page.mouse.move(width / 2 + 300, height * 0.6, { steps: 4 });
+      const turned = await is(`Math.hypot(s.eye[0] - ${eye[0]}, s.eye[2] - ${eye[2]}) > 0.5`);
+      await page.evaluate(() => document.exitPointerLock());
+      const left = await is('!s.locked');
+      await page.waitForTimeout(1500);
+      await page.mouse.click(width / 2, height * 0.6, { delay: 300 });
+      ok(took && turned && left && await is('s.locked'), `${name}: a click takes the mouse, Esc gives it back, a click takes it again`);
+      await page.keyboard.down('Space');
+      ok(await is('s.at[1] > 0.5'), `${name}: Space jumps`);
+      await page.keyboard.up('Space');
+      await page.evaluate(() => document.exitPointerLock());
+    } else {
+      const fingers = await tab.newCDPSession(page);
+      const touch = (type, ...at) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y, id]) => ({ x, y, id })) });
+      const y = height * 0.75;
+      await touch('touchStart', [90, y, 1]);
+      await touch('touchMove', [90, y - 55, 1]);
+      ok(await is('s.at[2] < 5 && s.stick'), `${name}: a thumb walks`);
+      await page.screenshot({ path: join(dir, `page-run-thumb-${name}.png`) });
+      const eye = (await me()).eye;
+      await touch('touchStart', [90, y - 55, 1], [300, y, 2]);
+      await touch('touchMove', [90, y - 55, 1], [220, y, 2]);
+      const turned = await is(`Math.abs(s.eye[0] - ${eye[0]}) > 0.5`);
+      await touch('touchEnd');
+      ok(turned && await is('!s.stick && s.speed < 0.1'), `${name}: the other looks round, and both let go`);
+      await touch('touchStart', [300, y, 3]);
+      await touch('touchEnd');
+      ok(await is('!s.grounded'), `${name}: a tap jumps`);
+    }
     // The game's own UI: a spell costs mana, and the button wakes with a pick.
     await page.getByRole('link', { name: 'UI', exact: true }).click();
     await page.waitForSelector('body[data-ready]', { timeout: 60000 });

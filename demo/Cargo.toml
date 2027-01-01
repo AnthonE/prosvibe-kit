@@ -20,6 +20,7 @@ shot = ["bevy/png"]
 [dependencies]
 bevy_meadow = { path = "../bevy_meadow" }
 bevy_plates = { path = "../bevy_plates", optional = true }
+bevy_player = { path = "../bevy_player" }
 bevy_popfx = { path = "../bevy_popfx" }
 bevy_weathered = { path = "../bevy_weathered" }
 bevy_worklet_audio = { path = "../bevy_worklet_audio" }

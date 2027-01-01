@@ -20,6 +20,12 @@
   a { color: inherit; }
   nav a, #code { white-space: nowrap; }
   nav a { padding: 10px 14px; text-decoration: none; color: var(--dim); }
+  .touch .up { top: 62px; bottom: auto; }
+  #thumb { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .35); background: rgb(15 18 25 / .25); pointer-events: none; }
+  #thumb i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgb(255 255 255 / .55); }
+  #thumb[hidden] { display: none; }
+  #aim { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); pointer-events: none; }
+  #aim[hidden] { display: none; }
   nav a[aria-current] { color: var(--ink); background: rgb(255 255 255 / .12); }
   #code { margin-left: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; text-decoration: none; }
   #panel { bottom: 0; padding: 12px 14px max(14px, env(safe-area-inset-bottom)); flex-direction: column; align-items: flex-start; }
@@ -37,12 +43,13 @@
   #load[hidden] { display: none; }
   progress { width: min(300px, 70vw); accent-color: var(--hot); }
   .bare header, .bare #panel { display: none; }
-  @media (max-width: 560px) { nav a { padding: 10px 9px; font-size: 14px; } #code { display: none; } .box { width: 100%; } button { padding: 6px 10px; } }
+  @media (max-width: 560px) { nav a { padding: 10px 6px; font-size: 13px; } #code { display: none; } .box { width: 100%; } button { padding: 6px 10px; } }
 </style>
 <div id="stage"><canvas id="game"></canvas></div>
 <header>
   <nav>
     <a href="?page=pops" id="to-pops">Effects</a>
+    <a href="?page=run" id="to-run">Player</a>
     <a href="?page=field" id="to-field">Grass</a>
     <a href="?page=yard" id="to-yard">Weathering</a>
     <a href="?page=hud" id="to-hud">UI</a>
@@ -50,17 +57,20 @@
   </nav>
   <a id="code" href="https://github.com/AnthonE/prosvibe-kit">Get the code</a>
 </header>
+<div id="thumb" hidden><i></i></div>
+<div id="aim" hidden></div>
 <div id="panel" hidden></div>
 <div id="load" role="status"><span id="load-say">Loading</span><progress id="bar" max="1"></progress></div>
 <script type="module">
   const $ = (id) => document.getElementById(id);
   const query = new URLSearchParams(location.search);
-  const page = ['yard', 'field', 'hud'].find((p) => p === query.get('page')) ?? 'pops';
+  const page = ['yard', 'field', 'hud', 'run'].find((p) => p === query.get('page')) ?? 'pops';
   // The UI page's program is its own, the others share one.
   const program = page === 'hud' ? 'hud' : 'demo';
   const { default: init, set, status } = await import(`./${program}.js`);
   $(`to-${page}`).setAttribute('aria-current', 'page');
   document.body.classList.toggle('bare', query.has('bare'));
+  document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
 
   const el = (tag, props = {}, ...kids) => {
     const e = Object.assign(document.createElement(tag), props);
@@ -113,6 +123,39 @@
       return [
         row(...kinds.all, toggle('More flowers', false, (on) => set('flowers', on ? 0.25 : 0.05)), el('label', {}, 'Wind', wind)),
         row(el('p', { id: 'say', textContent: 'Click or tap the ground for a blast. Drag to look round. One component on the ground, no textures.' })),
+      ];
+    },
+    run() {
+      const touch = matchMedia('(pointer: coarse)').matches;
+      // The thumbs have the bottom of a phone's screen.
+      if (touch) $('panel').classList.add('up');
+      const eyes = (on) => { set('first', on); $('aim').hidden = !on; };
+      const kinds = choice(['Shooter', 'Survival', 'Platformer'], num('kind', 0), (i) => set('kind', i));
+      const views = choice(['Third person', 'First person'], num('first', 0), eyes);
+      eyes(num('first', 0));
+      const motion = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: num('motion', 1) });
+      motion.oninput = () => set('motion', Number(motion.value));
+      const thumb = $('thumb');
+      const follow = () => {
+        requestAnimationFrame(follow);
+        let s;
+        try { s = JSON.parse(status()).stick; } catch { return; }
+        thumb.hidden = !s;
+        if (!s) return;
+        const [x, y, tx, ty] = s;
+        const k = Math.min(1, 56 / Math.max(1, Math.hypot(tx - x, ty - y)));
+        Object.assign(thumb.style, { left: `${x}px`, top: `${y}px` });
+        thumb.firstChild.style.transform = `translate(${(tx - x) * k}px, ${(ty - y) * k}px)`;
+      };
+      if (touch) follow();
+      // Out of the way while the mouse is taken.
+      document.addEventListener('pointerlockchange', () => { $('panel').style.visibility = document.pointerLockElement ? 'hidden' : ''; });
+      return [
+        row(...kinds.all, ...views.all),
+        row(
+          ...(touch ? [] : [el('label', {}, 'Camera shake', motion)]),
+          el('p', { id: 'say', textContent: touch ? 'Left thumb walks. Drag on the right to look, tap to jump.' : 'Click to play, Esc to stop. WASD, Space, Shift to sprint, C to crouch.' }),
+        ),
       ];
     },
     hud() {

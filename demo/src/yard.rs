@@ -12,7 +12,7 @@ use crate::Knobs;
 
 /// What a thing wears when the weather is on.
 #[derive(Component)]
-pub struct Wears(Weathered);
+pub struct Wears(pub Weathered);
 
 /// The crate that slides to and fro.
 #[derive(Component)]

@@ -28,6 +28,8 @@ for name in demo hud; do
 done
 cp -r demo/web/. "$t/web/"
 mkdir "$t/web/assets" && cp demo/assets/* "$t/web/assets/"
+mkdir -p "$t/web/assets/sounds"
+cp sounds/mp3/player/{step_?,land_?,jump_?,jump_double_?}.mp3 sounds/mp3/combat/laser_?.mp3 "$t/web/assets/sounds/"
 # The sounds: the page plays the mp3s, and there is a zip of each to take away.
 mkdir "$t/web/sounds" && cp -r sounds/mp3 sounds/sounds.json "$t/web/sounds/"
 for f in ogg mp3; do

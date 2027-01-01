@@ -1346,6 +1346,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_player"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "web-sys",
+]
+
+[[package]]
 name = "bevy_popfx"
 version = "0.1.0"
 dependencies = [
@@ -2378,6 +2386,7 @@ dependencies = [
  "bevy",
  "bevy_meadow",
  "bevy_plates",
+ "bevy_player",
  "bevy_popfx",
  "bevy_weathered",
  "bevy_worklet_audio",

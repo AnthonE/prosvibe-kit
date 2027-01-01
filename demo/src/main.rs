@@ -1,6 +1,6 @@
 //! The demos in one program, but for the UI, which is one of its own (`hud`, built
 //! with `--features hud`): `page=pops` (effects and sound), `page=yard`
-//! (weathered boxes) and `page=field` (grass).
+//! (weathered boxes), `page=field` (grass) and `page=run` (the player).
 //!
 //! What they do is set by [`Knobs`]: from the address (`?page=yard&snow=1`),
 //! or from the command line on the desktop, and after that by the page's own
@@ -12,6 +12,8 @@ mod field;
 mod hud;
 #[cfg(not(feature = "hud"))]
 mod pops;
+#[cfg(not(feature = "hud"))]
+mod run;
 #[cfg_attr(feature = "hud", allow(dead_code))]
 mod yard;
 
@@ -23,6 +25,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use bevy::prelude::*;
+use bevy_player::PlayerCamera;
 
 /// What the page's buttons have asked for since the last frame.
 static ASKED: Mutex<Vec<(String, f32)>> = Mutex::new(Vec::new());
@@ -80,7 +83,7 @@ fn asked(mut knobs: ResMut<Knobs>) {
 }
 
 /// On a phone held upright, see as far to the sides as a screen does.
-fn widen(windows: Query<&Window>, mut cams: Query<&mut Projection>) {
+fn widen(windows: Query<&Window>, mut cams: Query<&mut Projection, Without<PlayerCamera>>) {
     let Ok(w) = windows.single() else { return };
     let aspect = w.width() / w.height().max(1.0);
     for mut p in &mut cams {
@@ -146,6 +149,7 @@ fn main() {
     match page.as_str() {
         "yard" => yard::plugin(&mut app),
         "field" => field::plugin(&mut app),
+        "run" => run::plugin(&mut app),
         _ => pops::plugin(&mut app),
     }
     #[cfg(feature = "shot")]
