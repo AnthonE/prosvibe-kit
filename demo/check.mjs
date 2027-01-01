@@ -6,7 +6,8 @@
 //   node demo/check.mjs gaps [ms]     a steady hum through each audio path
 //                                     while every frame is late, and how much
 //                                     of it was silence (FEATURES=compare)
-// Build the page first: demo/build_web.sh. WEB= is another folder of it.
+// Build the page first: demo/build_web.sh. WEB= is another folder of it,
+// URL_LIVE= the page where it is hosted.
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -24,7 +25,7 @@ const server = createServer(async (q, r) => {
     r.end(body);
   } catch { r.writeHead(404).end(); }
 }).listen(0);
-const base = `http://127.0.0.1:${server.address().port}/`;
+const base = process.env.URL_LIVE ?? `http://127.0.0.1:${server.address().port}/`;
 
 // Every sound sent to the speakers also goes to a counter on the audio
 // thread: how many 128-frame blocks came, and how many were pure silence.
@@ -63,7 +64,7 @@ const TAP = () => {
   };
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.URL_LIVE && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
 async function open(query, size, tap, from = browser) {
   const page = await from.newPage(size ? { viewport: size } : undefined);
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`  [${m.type()}] ${m.text().slice(0, 300)}`); });

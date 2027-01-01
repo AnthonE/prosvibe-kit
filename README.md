@@ -2,6 +2,8 @@
 
 Bits of our games anyone can use, in a jam or out of one. MIT.
 
+**[Try it in your browser](https://anthone.github.io/prosvibe-kit/)**, on a computer or a phone.
+
 ![The same boxes, plain above and weathered below](bevy_weathered/before-after.jpg)
 
 | | |
@@ -22,7 +24,7 @@ bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }
 
 ## Try them
 
-The demo page has every effect, the sound and the weathered boxes, on a
+[The demo page](https://anthone.github.io/prosvibe-kit/) has every effect, the sound and the weathered boxes, on a
 computer or a phone. To run it yourself you need the `wasm32-unknown-unknown`
 target and `wasm-bindgen-cli` at the version in `Cargo.lock`.
 

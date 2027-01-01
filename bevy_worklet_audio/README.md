@@ -2,6 +2,8 @@
 
 Sound for Bevy that keeps playing when a frame is slow.
 
+**[Hear it](https://anthone.github.io/prosvibe-kit/?page=pops)**, and press "Slow every frame".
+
 ```toml
 [dependencies]
 bevy_worklet_audio = { git = "https://github.com/AnthonE/prosvibe-kit" }

@@ -7,6 +7,8 @@ Add one component and a plain box looks like concrete, brick or worn metal.
 Those are Bevy's own `Cuboid`, `Cylinder` and `Sphere` in flat colours, under
 the same light. There isn't a texture in either picture.
 
+**[Try it](https://anthone.github.io/prosvibe-kit/?page=yard)**
+
 ```toml
 [dependencies]
 bevy_weathered = { git = "https://github.com/AnthonE/prosvibe-kit" }

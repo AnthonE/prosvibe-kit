@@ -4,6 +4,8 @@ Explosions, sparks, smoke and splashes for Bevy, in one line.
 
 ![Sparks, an explosion, magic and a pickup, drawn on WebGL2](effects.jpg)
 
+**[Try it](https://anthone.github.io/prosvibe-kit/?page=pops)**
+
 ```toml
 [dependencies]
 bevy_popfx = { git = "https://github.com/AnthonE/prosvibe-kit" }
