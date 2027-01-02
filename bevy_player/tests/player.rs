@@ -1,5 +1,10 @@
 use std::time::Duration;
 
+use bevy::camera::NormalizedRenderTarget;
+use bevy::input::touch::{TouchInput, TouchPhase};
+use bevy::picking::backend::HitData;
+use bevy::picking::events::{Pointer, PointerPress};
+use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy_player::*;
@@ -154,6 +159,96 @@ fn a_scene_is_solid_by_its_root_and_a_part_of_it_need_not_be() {
     app.world_mut().despawn(root);
     frames(&mut app, 2);
     assert!(ray(&app, 9.0).abs() < 1e-4);
+}
+
+#[test]
+fn what_hangs_on_a_solid_mesh_is_not_solid() {
+    let mut app = app();
+    let ground = floor(&mut app);
+    let blade = mesh(&mut app, Cuboid::new(1.0, 1.0, 1.0));
+    app.world_mut().spawn((
+        blade.clone(),
+        Transform::from_xyz(0.0, 0.5, 0.0),
+        ChildOf(ground),
+    ));
+    // Unless it says so itself.
+    app.world_mut().spawn((
+        blade,
+        Solid,
+        Transform::from_xyz(5.0, 0.5, 0.0),
+        ChildOf(ground),
+    ));
+    frames(&mut app, 2);
+    let ray = |x: f32| {
+        app.world()
+            .resource::<Solids>()
+            .ray(Vec3::new(x, 10.0, 0.0), Dir3::NEG_Y, 20.0)
+            .unwrap()
+    };
+    assert!(ray(0.0).at.y.abs() < 1e-4 && ray(0.0).entity == ground);
+    assert!((ray(5.0).at.y - 1.0).abs() < 1e-4);
+}
+
+fn touch(app: &mut App, phase: TouchPhase) {
+    app.world_mut().write_message(TouchInput {
+        phase,
+        position: Vec2::new(900.0, 400.0),
+        window: Entity::PLACEHOLDER,
+        force: None,
+        id: 7,
+    });
+}
+
+/// Whether a tap on the right jumps.
+fn tap_jumps(app: &mut App, p: Entity, on: Option<Entity>) -> bool {
+    touch(app, TouchPhase::Started);
+    app.update();
+    if let Some(entity) = on {
+        let at = Location {
+            target: NormalizedRenderTarget::None {
+                width: 1,
+                height: 1,
+            },
+            position: Vec2::ZERO,
+        };
+        app.world_mut().trigger(PointerPress {
+            entity,
+            pointer: Pointer::new(PointerId::Touch(7), at),
+            button: PointerButton::Primary,
+            hit: HitData::new(entity, 0.0, None, None),
+            count: 1,
+        });
+    }
+    frames(app, 3);
+    touch(app, TouchPhase::Ended);
+    // As a menu's Play does: it closes as the finger lifts.
+    app.world_mut().resource_mut::<Controls>().enabled = true;
+    let mut jumped = false;
+    for _ in 0..5 {
+        app.update();
+        jumped |= app.world().get::<Steer>(p).unwrap().jump;
+    }
+    frames(app, 120);
+    jumped
+}
+
+#[test]
+fn a_finger_on_a_button_or_a_menu_does_not_jump() {
+    let mut app = app();
+    floor(&mut app);
+    let p = app.world_mut().spawn(Player::shooter()).id();
+    let button = app.world_mut().spawn(TouchButton).id();
+    let word = app.world_mut().spawn(ChildOf(button)).id();
+    let other = app.world_mut().spawn_empty().id();
+    frames(&mut app, 30);
+    assert!(tap_jumps(&mut app, p, None));
+    assert!(tap_jumps(&mut app, p, Some(other)));
+    assert!(!tap_jumps(&mut app, p, Some(button)));
+    assert!(!tap_jumps(&mut app, p, Some(word)));
+    assert!(tap_jumps(&mut app, p, None), "and the next one does");
+    app.world_mut().resource_mut::<Controls>().enabled = false;
+    assert!(!tap_jumps(&mut app, p, None));
+    assert!(tap_jumps(&mut app, p, None));
 }
 
 #[derive(Component)]

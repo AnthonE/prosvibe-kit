@@ -469,6 +469,12 @@ impl Menus {
         }
     }
 
+    /// A finger was the last thing used, and not a mouse or keys: for a button that
+    /// only a phone needs.
+    pub fn touched(&self) -> bool {
+        self.touched
+    }
+
     pub fn is_open(&self) -> bool {
         !self.pages.is_empty()
     }

@@ -18,7 +18,7 @@ use bevy_player::{Player, PlayerCamera, PlayerPlugin, Solid};
 
 App::new().add_plugins((DefaultPlugins, PlayerPlugin));
 
-// Anything with a mesh, or a whole glTF scene by its root.
+// Anything with a mesh (what hangs on it isn't), or a whole glTF by its root.
 commands.spawn((Mesh3d(ground), MeshMaterial3d(soil), Solid));
 
 commands.spawn((Player::shooter(), Transform::from_xyz(0.0, 1.0, 0.0)));
@@ -96,7 +96,8 @@ jumps and landings.
 | What does a shot hit? | `solids.ray(from, way, 100.0)`, on the `Solids` resource |
 | A bot, or a friend over the net | `Player { controlled: false, .. }`, then write its `Steer` and `Look` |
 | How fast is it going? On the ground? | `Body` |
-| A wall it can walk through | `NotSolid`, on a part of something `Solid` |
+| A wall it can walk through | `NotSolid`, on a part of a scene that is `Solid` |
+| A fire button on a phone | `TouchButton` on your UI node, or that finger jumps too. Hear it with `On<PointerPress>` |
 | Draw a stick for a thumb | `TouchStick` says where |
 
 ## Good to know

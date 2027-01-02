@@ -9,8 +9,9 @@ use bevy::prelude::*;
 
 /// The player can stand on this and not walk through it.
 ///
-/// Put it on anything with a `Mesh3d`, or on the root of a scene (a glTF) for
-/// every mesh in it. The mesh is the shape: its triangles, from either side. It
+/// On something with a `Mesh3d` it is that mesh, and not what hangs on it: the
+/// grass on a field, the lamp on a wall. On something with none, the root of a
+/// scene (a glTF), it is every mesh under it. The mesh is the shape: its triangles, from either side. It
 /// can move and turn, and carries whoever stands on it. For a simpler shape
 /// than what is drawn, mark a hidden mesh instead.
 #[derive(Component, Clone, Copy, Debug, Default)]
@@ -524,9 +525,10 @@ pub(crate) fn gather(
         // The nearest mark up the tree says.
         let solid = std::iter::once(*e)
             .chain(parents.iter_ancestors(*e))
-            .find_map(|e| match marked.get(e) {
+            .find_map(|up| match marked.get(up) {
                 Ok((_, true)) => Some(false),
-                Ok((true, _)) => Some(true),
+                // One with a mesh speaks for itself alone.
+                Ok((true, _)) if up == *e || !all.contains(up) => Some(true),
                 _ => None,
             });
         if solid != Some(true) {

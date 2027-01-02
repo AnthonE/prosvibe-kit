@@ -38,7 +38,7 @@ use bevy::prelude::*;
 pub use body::{Body, Look, Player, Steer};
 pub use camera::{Held, PlayerCamera, Shake};
 pub use figure::Figure;
-pub use input::{Controls, TouchStick};
+pub use input::{Controls, TouchButton, TouchStick};
 pub use solid::{Hit, NotSolid, Solid, Solids};
 
 /// Moves every [`Player`], its camera and what it holds.
@@ -92,6 +92,8 @@ impl Plugin for PlayerPlugin {
         app.init_resource::<Solids>()
             .init_resource::<Controls>()
             .init_resource::<TouchStick>()
+            .init_resource::<input::Fingers>()
+            .add_observer(input::take_finger)
             .add_message::<Footstep>()
             .add_message::<Jumped>()
             .add_message::<Landed>()
@@ -101,7 +103,9 @@ impl Plugin for PlayerPlugin {
                 (input::grab, input::read)
                     .chain()
                     .in_set(PlayerSystems::Read)
-                    .after(InputSystems),
+                    .after(InputSystems)
+                    // A finger on a button is known to be by then.
+                    .after(bevy::picking::PickingSystems::Last),
             )
             .add_systems(
                 PostUpdate,

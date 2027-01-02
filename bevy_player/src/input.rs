@@ -5,6 +5,8 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::input::touch::{TouchInput, TouchPhase};
+use bevy::picking::events::PointerPress;
+use bevy::picking::pointer::PointerId;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 
@@ -74,6 +76,42 @@ pub struct TouchStick {
 impl TouchStick {
     /// How far the thumb goes before the stick is full over.
     pub const REACH: f32 = 56.0;
+}
+
+/// Put it on a button of your UI that a finger presses while playing: fire, use.
+/// That finger is the button's, and doesn't also jump, look or walk.
+///
+/// `.observe(|_: On<PointerPress>, ..| ..)` hears it as it comes down.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct TouchButton;
+
+/// A finger that came down on a [`TouchButton`].
+pub(crate) fn take_finger(
+    press: On<PointerPress>,
+    buttons: Query<(), With<TouchButton>>,
+    parents: Query<&ChildOf>,
+    mut f: ResMut<Fingers>,
+    mut stick: ResMut<TouchStick>,
+) {
+    let PointerId::Touch(id) = press.pointer.id else {
+        return;
+    };
+    let on = press.event_target();
+    if std::iter::once(on)
+        .chain(parents.iter_ancestors(on))
+        .any(|e| buttons.contains(e))
+        && !f.taken.contains(&id)
+    {
+        f.taken.push(id);
+        f.taps.retain(|t| t.0 != id);
+        if f.look.is_some_and(|l| l.0 == id) {
+            f.look = None;
+        }
+        if f.walk == Some(id) {
+            f.walk = None;
+            stick.from = None;
+        }
+    }
 }
 
 /// A stick with a round dead middle, full a little before its rim.
@@ -170,9 +208,11 @@ pub(crate) fn follow_browser(
 }
 
 /// What the fingers are doing.
-#[derive(Default)]
+#[derive(Resource, Default)]
 pub(crate) struct Fingers {
     walk: Option<u64>,
+    /// Down on something else: a button, a menu.
+    taken: Vec<u64>,
     look: Option<(u64, Vec2)>,
     /// One that may be a tap: how long it has been down, and how far it went.
     taps: Vec<(u64, Vec2, f32, f32)>,
@@ -191,7 +231,7 @@ pub(crate) fn read(
     mut touches: MessageReader<TouchInput>,
     window: Query<(&Window, &CursorOptions), With<PrimaryWindow>>,
     mut stick: ResMut<TouchStick>,
-    mut f: Local<Fingers>,
+    mut f: ResMut<Fingers>,
     mut players: Query<(&Player, &mut Steer, &mut Look)>,
 ) {
     let dt = time.delta_secs().min(0.1);
@@ -208,6 +248,17 @@ pub(crate) fn read(
         t.2 += dt;
     }
     for t in touches.read() {
+        // One that came down on a menu is the menu's until it lifts, even if that
+        // closes it: Play isn't a jump.
+        if t.phase == TouchPhase::Started && !controls.enabled && !f.taken.contains(&t.id) {
+            f.taken.push(t.id);
+        }
+        if f.taken.contains(&t.id) {
+            if matches!(t.phase, TouchPhase::Ended | TouchPhase::Canceled) {
+                f.taken.retain(|i| *i != t.id);
+            }
+            continue;
+        }
         match t.phase {
             TouchPhase::Started => {
                 if t.position.x < width * 0.45 && f.walk.is_none() {
