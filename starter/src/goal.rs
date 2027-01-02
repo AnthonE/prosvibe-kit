@@ -2,9 +2,10 @@
 
 use bevy::prelude::*;
 use bevy_menus::{Menu, Menus, Settings};
-use bevy_player::{Player, Shake};
+use bevy_player::Shake;
 use bevy_popfx::{Pop, PopFx, Throw};
 
+use crate::player::You;
 use crate::world::height;
 use crate::Stage;
 
@@ -111,7 +112,7 @@ fn clock(time: Res<Time>, mut run: ResMut<Run>) {
 
 fn find(
     mut commands: Commands,
-    player: Single<&Transform, With<Player>>,
+    player: Single<&Transform, With<You>>,
     sparks: Query<(Entity, &Transform), With<Spark>>,
     mut run: ResMut<Run>,
     mut fx: ResMut<PopFx>,

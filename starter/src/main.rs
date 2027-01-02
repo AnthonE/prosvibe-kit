@@ -72,7 +72,7 @@ mod tests {
     use bevy::render::{settings::WgpuSettings, RenderPlugin};
     use bevy::time::TimeUpdateStrategy;
     use bevy_menus::{MenuPressed, Menus};
-    use bevy_player::{Body, Player};
+    use bevy_player::{Body, Solids};
 
     use super::*;
 
@@ -93,8 +93,9 @@ mod tests {
         frames(app, 3);
     }
 
-    #[test]
-    fn it_can_be_won_and_played_again() {
+    /// The title screen of a new game, 60 frames a second however fast they really
+    /// go. Its window is 1280 by 720, as far as the UI knows.
+    fn new_game() -> App {
         let mut app = App::new();
         app.add_plugins((
             DefaultPlugins
@@ -109,7 +110,6 @@ mod tests {
                 .disable::<bevy::winit::WinitPlugin>(),
             game,
         ))
-        // 60 frames a second, however fast they really go.
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(
             16_667,
         )));
@@ -117,7 +117,12 @@ mod tests {
         app.cleanup();
         frames(&mut app, 3);
         assert_eq!(app.world().resource::<Menus>().current(), Some("title"));
+        app
+    }
 
+    #[test]
+    fn it_can_be_won_and_played_again() {
+        let mut app = new_game();
         for _ in 0..2 {
             press(&mut app, "play");
             assert_eq!(stage(&app), Stage::Play);
@@ -135,7 +140,7 @@ mod tests {
             for (i, spark) in goal::places().enumerate() {
                 // Put over it, it comes down past it onto something to stand on.
                 app.world_mut()
-                    .query_filtered::<&mut Transform, With<Player>>()
+                    .query_filtered::<&mut Transform, With<player::You>>()
                     .single_mut(app.world_mut())
                     .unwrap()
                     .translation = spark + Vec3::new(0.0, 0.3, 0.0);
@@ -158,5 +163,19 @@ mod tests {
         press(&mut app, "leave");
         assert_eq!(stage(&app), Stage::Title);
         assert_eq!(app.world().resource::<Menus>().current(), Some("title"));
+    }
+
+    #[test]
+    fn the_land_is_as_high_as_it_says() {
+        let mut app = new_game();
+        frames(&mut app, 30);
+        let solids = app.world().resource::<Solids>();
+        for (x, z) in [(5.0, 14.0), (-4.0, 18.0), (18.0, -6.0), (-20.0, 8.0)] {
+            let hit = solids
+                .ray(Vec3::new(x, 30.0, z), Dir3::NEG_Y, 60.0)
+                .expect("there is land here");
+            let off = hit.at.y - world::height(x, z);
+            assert!(off.abs() < 0.1, "{off} off at {x}, {z}");
+        }
     }
 }

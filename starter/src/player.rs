@@ -18,6 +18,11 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, look_round.run_if(in_state(Stage::Title)));
 }
 
+/// The one who is playing. Ask for `With<You>` and not `With<Player>`: another
+/// walker of yours may be a `Player` too.
+#[derive(Component)]
+pub struct You;
+
 /// It fell in the sea. Another file can read this too: see `sounds.rs`.
 #[derive(Message)]
 pub struct Splashed(pub Vec3);
@@ -38,6 +43,7 @@ fn spawn(
     // number is a field: `Player { jump: 4.0, ..Player::platformer() }`.
     let player = commands
         .spawn((
+            You,
             Player::platformer(),
             Transform::from_translation(START),
             Treads::default(),
@@ -136,7 +142,7 @@ fn spawn(
 }
 
 /// To move a player, write its `Transform`.
-fn to_start(mut player: Single<(&mut Transform, &mut Look, &mut Body), With<Player>>) {
+fn to_start(mut player: Single<(&mut Transform, &mut Look, &mut Body), With<You>>) {
     let (place, look, body) = &mut *player;
     place.translation = START;
     **look = Look {
@@ -147,7 +153,7 @@ fn to_start(mut player: Single<(&mut Transform, &mut Look, &mut Body), With<Play
 }
 
 /// Behind the title the view goes slowly round.
-fn look_round(time: Res<Time<Real>>, mut look: Single<&mut Look, With<Player>>) {
+fn look_round(time: Res<Time<Real>>, mut look: Single<&mut Look, With<You>>) {
     look.yaw = (time.elapsed_secs() * 0.05).sin() * 0.7;
     look.pitch = -0.12;
 }
@@ -171,7 +177,7 @@ fn lens(window: Single<&Window>, mut lens: Single<&mut Projection, With<PlayerCa
 /// Its feet and hands go with its steps.
 fn limbs(
     time: Res<Time>,
-    body: Single<&Body, With<Player>>,
+    body: Single<&Body, With<You>>,
     mut limbs: Query<(&Limb, &mut Transform)>,
     // How much it is running, and how much it is in the air, 0 to 1.
     mut run: Local<f32>,
@@ -239,7 +245,7 @@ fn dust(
 }
 
 /// It flattens the grass only while it is on the ground.
-fn tread(mut commands: Commands, player: Single<(Entity, &Body, Has<Treads>), With<Player>>) {
+fn tread(mut commands: Commands, player: Single<(Entity, &Body, Has<Treads>), With<You>>) {
     let (e, body, treads) = *player;
     if body.grounded && !treads {
         commands.entity(e).insert(Treads::default());
@@ -250,7 +256,7 @@ fn tread(mut commands: Commands, player: Single<(Entity, &Body, Has<Treads>), Wi
 
 /// It can't. Back to the start.
 fn swim(
-    mut player: Single<(&mut Transform, &mut Body), With<Player>>,
+    mut player: Single<(&mut Transform, &mut Body), With<You>>,
     mut fx: ResMut<PopFx>,
     mut splashed: MessageWriter<Splashed>,
 ) {
