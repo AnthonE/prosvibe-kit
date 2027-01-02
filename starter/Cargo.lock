@@ -1280,7 +1280,7 @@ dependencies = [
 [[package]]
 name = "bevy_meadow"
 version = "0.1.0"
-source = "git+https://github.com/AnthonE/prosvibe-kit#5ddaf587d7b6b88e7790e8321fa8ad013b7d4d87"
+source = "git+https://github.com/AnthonE/prosvibe-kit#abdd57b3cdfb741ac7ead69ef519c2cd2fe79e6b"
 dependencies = [
  "bevy",
 ]
@@ -1288,7 +1288,7 @@ dependencies = [
 [[package]]
 name = "bevy_menus"
 version = "0.1.0"
-source = "git+https://github.com/AnthonE/prosvibe-kit#5ddaf587d7b6b88e7790e8321fa8ad013b7d4d87"
+source = "git+https://github.com/AnthonE/prosvibe-kit#abdd57b3cdfb741ac7ead69ef519c2cd2fe79e6b"
 dependencies = [
  "bevy",
  "bevy_plates",
@@ -1402,7 +1402,7 @@ dependencies = [
 [[package]]
 name = "bevy_plates"
 version = "0.1.0"
-source = "git+https://github.com/AnthonE/prosvibe-kit#5ddaf587d7b6b88e7790e8321fa8ad013b7d4d87"
+source = "git+https://github.com/AnthonE/prosvibe-kit#abdd57b3cdfb741ac7ead69ef519c2cd2fe79e6b"
 dependencies = [
  "bevy",
 ]
@@ -1433,7 +1433,7 @@ dependencies = [
 [[package]]
 name = "bevy_player"
 version = "0.1.0"
-source = "git+https://github.com/AnthonE/prosvibe-kit#5ddaf587d7b6b88e7790e8321fa8ad013b7d4d87"
+source = "git+https://github.com/AnthonE/prosvibe-kit#abdd57b3cdfb741ac7ead69ef519c2cd2fe79e6b"
 dependencies = [
  "bevy",
  "web-sys",
@@ -1442,7 +1442,7 @@ dependencies = [
 [[package]]
 name = "bevy_popfx"
 version = "0.1.0"
-source = "git+https://github.com/AnthonE/prosvibe-kit#5ddaf587d7b6b88e7790e8321fa8ad013b7d4d87"
+source = "git+https://github.com/AnthonE/prosvibe-kit#abdd57b3cdfb741ac7ead69ef519c2cd2fe79e6b"
 dependencies = [
  "bevy",
 ]
@@ -1947,7 +1947,7 @@ dependencies = [
 [[package]]
 name = "bevy_weathered"
 version = "0.1.0"
-source = "git+https://github.com/AnthonE/prosvibe-kit#5ddaf587d7b6b88e7790e8321fa8ad013b7d4d87"
+source = "git+https://github.com/AnthonE/prosvibe-kit#abdd57b3cdfb741ac7ead69ef519c2cd2fe79e6b"
 dependencies = [
  "bevy",
 ]
@@ -2007,7 +2007,7 @@ dependencies = [
 [[package]]
 name = "bevy_worklet_audio"
 version = "0.1.0"
-source = "git+https://github.com/AnthonE/prosvibe-kit#5ddaf587d7b6b88e7790e8321fa8ad013b7d4d87"
+source = "git+https://github.com/AnthonE/prosvibe-kit#abdd57b3cdfb741ac7ead69ef519c2cd2fe79e6b"
 dependencies = [
  "bevy",
  "js-sys",
