@@ -6,7 +6,7 @@ Bits of our games anyone can use, in a jam or out of one. MIT.
 
 ![The same boxes, plain above and weathered below](bevy_weathered/before-after.jpg)
 
-**Starting a game?** [Take the starter](starter/) ([play it](https://anthone.github.io/prosvibe-kit/starter/)): an island to run about on, a goal, menus,
+**Starting a game?** [Take the starter](https://github.com/AnthonE/prosvibe-starter) ([play it](https://anthone.github.io/prosvibe-kit/starter/)): an island to run about on, a goal, menus,
 sound and a web page, already put together. With a guide for your AI.
 
 | | |

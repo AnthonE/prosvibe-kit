@@ -1,8 +1,9 @@
 # Your game on a web page, on every push to main.
 #
-# Once, first: on GitHub, Settings > Pages > Source: GitHub Actions. The page is
-# then at https://YOUR-NAME.github.io/YOUR-REPO/. The zip for itch.io is at the
-# foot of each run, under Artifacts.
+# Once: on GitHub, Settings > Pages > Source: GitHub Actions, and run this again. The
+# page is then at https://YOUR-NAME.github.io/YOUR-REPO/. Until then the game is
+# built and not put online. The zip for itch.io is at the foot of each run, under
+# Artifacts.
 name: web
 on:
   push:
@@ -33,8 +34,20 @@ jobs:
         with:
           name: game
           path: dist/game.zip
+      - name: Is there a page to put it on?
+        id: page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/pages" -q .build_type 2>/dev/null) == workflow ]]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=The game is built, and not online yet::Set Settings > Pages > Source to GitHub Actions, and run this again. The zip for itch.io is ready below, under Artifacts."
+          fi
       - uses: actions/upload-pages-artifact@v3
+        if: steps.page.outputs.on
         with:
           path: dist/web
       - id: pages
+        if: steps.page.outputs.on
         uses: actions/deploy-pages@v4

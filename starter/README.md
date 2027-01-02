@@ -14,17 +14,11 @@ browser and on a phone.
 You need [Rust](https://rustup.rs). On Linux you also need
 [Bevy's packages](https://bevy.org/learn/quick-start/getting-started/setup/#installing-os-dependencies).
 
-Take a copy:
-
-```bash
-git clone --depth 1 https://github.com/AnthonE/prosvibe-kit
-```
-
-```bash
-cp -r prosvibe-kit/starter my-game && cd my-game && git init
-```
-
-Run it. The first time takes some minutes, and after that a few seconds:
+1. Press **Use this template** at the top of
+   [the starter's page](https://github.com/AnthonE/prosvibe-starter), and give your game
+   a name.
+2. Clone your new repository, as its green **Code** button says.
+3. Run it. The first time takes some minutes, and after that a few seconds:
 
 ```bash
 cargo run
@@ -62,8 +56,8 @@ any other, say "read AGENTS.md first". Then ask for something small:
 
 ## Put it online
 
-**On GitHub:** push it to a repository of yours. In Settings > Pages, set the
-source to **GitHub Actions**. Every push to `main` then puts the game at
+**On GitHub:** in your repository's Settings > Pages, set the source to **GitHub
+Actions**. Every push to `main` then puts the game at
 `https://YOUR-NAME.github.io/YOUR-REPO/`. Nothing to install, on any computer.
 
 **On itch.io:** each of those runs also leaves a `game.zip`. Upload it, and tick
