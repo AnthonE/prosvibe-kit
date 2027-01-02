@@ -20,6 +20,8 @@ pub(crate) struct Drive {
     deaf: f32,
     /// The mouse was locked, and is to be again.
     had: bool,
+    /// It is the game's again as soon as it can be had.
+    owed: bool,
     /// The browser gave the lock that was asked for.
     given: bool,
     was_open: bool,
@@ -36,6 +38,23 @@ fn browser_has() -> Option<bool> {
         .map(|d| d.pointer_lock_element().is_some());
     #[cfg(not(target_arch = "wasm32"))]
     None
+}
+
+/// Whether a browser would give the mouse if it were asked now: only just after a
+/// click or a key, and Esc is not one. Asked at another time it throws.
+fn may_lock() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        // A browser without it is asked, and may say no.
+        let Some(w) = web_sys::window() else {
+            return false;
+        };
+        let active = w.navigator().user_activation();
+        let there: &web_sys::wasm_bindgen::JsValue = active.as_ref();
+        there.is_undefined() || active.is_active()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    true
 }
 
 /// What a press of the focused row does, and what left and right do.
@@ -197,6 +216,7 @@ pub(crate) fn drive(
     let dt = time.delta_secs().min(0.1);
     s.deaf -= dt;
 
+    let clicked = mouse.just_pressed(MouseButton::Left);
     // What was last used.
     if moves.read().count() > 0 || mouse.get_just_pressed().next().is_some() {
         m.touched = false;
@@ -398,10 +418,16 @@ pub(crate) fn drive(
             s.had = true;
             c.grab_mode = CursorGrabMode::None;
             c.visible = true;
-        } else if !open && s.was_open && !locked && !m.touched && (s.had || m.takes_mouse) {
+        } else if open {
+            s.owed |= s.had || m.takes_mouse;
+        } else if locked {
+            s.owed = false;
+        } else if s.owed && !m.touched && (s.was_open || clicked) && may_lock() {
+            // At once if it can be had, or with the next click.
             c.grab_mode = CursorGrabMode::Locked;
             c.visible = false;
             s.had = false;
+            s.owed = false;
         }
     }
     s.was_open = open;

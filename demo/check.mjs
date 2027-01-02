@@ -298,9 +298,14 @@ if (what === 'gaps') {
       await page.keyboard.up('j');
       await page.evaluate(() => document.exitPointerLock());
       ok(await holds("s.menu === 'pause'"), `${name}: the browser taking the mouse is a pause`);
-      await page.waitForTimeout(600);
+      // Longer than a browser counts the last press as the player's asking: now it
+      // refuses the mouse, and the game mustn't ask.
+      await page.waitForTimeout(6000);
       await key('Escape');
-      ok(await holds('!s.menu'), `${name}: Esc goes on`);
+      const on = await holds('!s.menu');
+      await page.waitForTimeout(1500);
+      await page.mouse.click(600, 400, { delay: 400 });
+      ok(on && await holds('s.locked && !s.menu'), `${name}: Esc goes on, and a click takes the mouse again`);
     } else {
       // Down to the volume, with a drag.
       const drag = async (x, from, to) => {
