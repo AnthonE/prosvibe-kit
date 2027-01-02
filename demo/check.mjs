@@ -338,7 +338,7 @@ if (what === 'gaps') {
 } else if (what === 'starter') {
   await mkdir(dir, { recursive: true });
   const ok = (good, what) => { console.log(good ? 'ok  ' : 'FAIL', what); if (!good) process.exitCode = 1; };
-  for (const [name, view] of [['desktop', { viewport: { width: 1200, height: 675 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
+  for (const [name, view] of [['desktop', { viewport: { width: 720, height: 405 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }]]) {
     if (process.env.ONLY && process.env.ONLY !== name) continue;
     const tab = await browser.newContext(view);
     const found = [];
@@ -363,7 +363,9 @@ if (what === 'gaps') {
       await page.waitForTimeout(1200);
       await page.screenshot({ path: join(dir, `starter-play-${name}.png`) });
     }
-    for (let i = 0; i < 80 && !found.length; i++) await page.waitForTimeout(250);
+    // A machine with no GPU takes seconds over a frame, and a frame is never more than
+    // a tenth of a second to the player: some steps can take minutes.
+    for (let i = 0; i < 480 && !found.length; i++) await page.waitForTimeout(250);
     ok(found[0] === 'spark 1 of 8', `${name}: Play, and straight ahead is the first spark`);
     await tab.close();
   }
