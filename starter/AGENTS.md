@@ -75,7 +75,9 @@ Lengths are metres, +Y is up, and things face −Z.
 - `Solid` on anything with a mesh makes that mesh a thing to stand on, and nothing that
   hangs on it. On a glTF's root it is every mesh in it, and `NotSolid` takes a part out.
   It can move, and carries who is on it.
-- `Player::platformer()`, `::shooter()`, `::survival()`. Every number is a field.
+- `Player::platformer()`, `::shooter()`, `::survival()`. Every number is a field. It ducks
+  by itself under what is at least `crouch_height` high (`ducks: false` for only with the
+  key).
 - Its `Transform` is its feet: write it to move the player. `Body` has `velocity`,
   `grounded`, `crouched`, `speed()`. `body.push(by)` adds to the speed it has. To knock it
   back: `body.velocity = Vec3::ZERO; body.push(away * 11.0 + Vec3::Y * 7.0)`. Without

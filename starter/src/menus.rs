@@ -55,7 +55,7 @@ pub fn plugin(app: &mut App) {
                 "how",
                 Menu::new("How to play")
                     .text("Find all eight sparks as quickly as you can. You can't swim.")
-                    .text("Keys: WASD, Space to jump and again in the air, Shift to sprint, C to crouch.")
+                    .text("Keys: WASD, Space to jump and again in the air, Shift to sprint. You duck under low things by yourself.")
                     .text("Phone: your left thumb walks. On the right, drag to look and tap to jump."),
             )
             .start("title")

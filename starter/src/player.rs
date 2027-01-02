@@ -27,9 +27,10 @@ pub struct You;
 #[derive(Message)]
 pub struct Splashed(pub Vec3);
 
-/// A hand or a foot, and its side: −1 is left.
+/// What moves: all but the feet, or a hand or a foot and its side. −1 is left.
 #[derive(Component)]
 enum Limb {
+    Torso,
     Foot(f32),
     Hand(f32),
 }
@@ -72,7 +73,24 @@ fn spawn(
     // What it looks like: a child with a `Figure`, which leans and squashes it. For
     // a model, spawn it here in place of the shapes. A glTF faces the other way, so
     // turn it: `Transform::from_rotation(Quat::from_rotation_y(PI))`.
-    let figure = commands.spawn((Figure::default(), ChildOf(player))).id();
+    // This one bends by itself ([`limbs`]), so it is only half squashed in a crouch.
+    let figure = commands
+        .spawn((
+            Figure {
+                duck: 0.5,
+                ..default()
+            },
+            ChildOf(player),
+        ))
+        .id();
+    let torso = commands
+        .spawn((
+            Limb::Torso,
+            Transform::default(),
+            Visibility::default(),
+            ChildOf(figure),
+        ))
+        .id();
     let mut paint = |r, g, b| {
         materials.add(StandardMaterial {
             base_color: Color::srgb(r, g, b),
@@ -89,13 +107,13 @@ fn spawn(
         emissive: LinearRgba::rgb(0.3, 2.6, 3.2),
         ..default()
     });
-    let mut part = |shape: Mesh, paint: &Handle<StandardMaterial>, at: Transform| {
+    let mut part = |shape: Mesh, paint: &Handle<StandardMaterial>, at: Transform, on: Entity| {
         commands
             .spawn((
                 Mesh3d(meshes.add(shape)),
                 MeshMaterial3d(paint.clone()),
                 at,
-                ChildOf(figure),
+                ChildOf(on),
             ))
             .id()
     };
@@ -104,37 +122,48 @@ fn spawn(
         Capsule3d::new(0.31, 0.46).into(),
         &orange,
         at(0.0, 0.80, 0.0),
+        torso,
     );
     part(
         Capsule3d::new(0.28, 0.07).into(),
         &cream,
         at(0.0, 1.45, 0.0),
+        torso,
     );
     let visor = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     part(
         Capsule3d::new(0.11, 0.24).into(),
         &dark,
         at(0.0, 1.48, -0.20).with_rotation(visor),
+        torso,
     );
     part(
         Cuboid::new(0.36, 0.42, 0.18).into(),
         &dark,
         at(0.0, 0.98, 0.33),
+        torso,
     );
     for side in [-1.0, 1.0] {
         part(
             Sphere::new(0.038).into(),
             &glow,
             at(side * 0.085, 1.49, -0.295).with_scale(Vec3::new(1.0, 1.5, 0.5)),
+            torso,
         );
     }
     let feet = [-1.0, 1.0].map(|side| {
         let foot = Capsule3d::new(0.105, 0.14).into();
-        (part(foot, &dark, Transform::IDENTITY), Limb::Foot(side))
+        (
+            part(foot, &dark, Transform::IDENTITY, figure),
+            Limb::Foot(side),
+        )
     });
     let hands = [-1.0, 1.0].map(|side| {
         let hand = Sphere::new(0.105).into();
-        (part(hand, &cream, Transform::IDENTITY), Limb::Hand(side))
+        (
+            part(hand, &cream, Transform::IDENTITY, torso),
+            Limb::Hand(side),
+        )
     });
     for (e, limb) in feet.into_iter().chain(hands) {
         commands.entity(e).insert(limb);
@@ -196,10 +225,15 @@ fn limbs(
         let phase =
             |side: f32| (body.stride + if side < 0.0 { 0.0 } else { 1.0 }) * std::f32::consts::PI;
         match limb {
+            // Down between its feet in a crouch, and bent forward.
+            Limb::Torso => {
+                t.translation = Vec3::new(0.0, -0.26, 0.06) * body.duck;
+                t.rotation = Quat::from_rotation_x(-0.22 * body.duck);
+            }
             Limb::Foot(side) => {
                 let (up, ahead) = ((-phase(*side).sin()).max(0.0), phase(*side).cos());
                 t.translation = Vec3::new(
-                    side * 0.16,
+                    side * (0.16 + 0.12 * body.duck),
                     0.1 + up * 0.24 * *run + *air * 0.16,
                     -ahead * 0.34 * *run + *air * side * 0.14,
                 );

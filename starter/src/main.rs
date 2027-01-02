@@ -72,7 +72,7 @@ mod tests {
     use bevy::render::{settings::WgpuSettings, RenderPlugin};
     use bevy::time::TimeUpdateStrategy;
     use bevy_menus::{MenuPressed, Menus};
-    use bevy_player::{Body, Solids};
+    use bevy_player::{Body, Look, Player, Solids, Steer};
 
     use super::*;
 
@@ -176,6 +176,41 @@ mod tests {
                 .expect("there is land here");
             let off = hit.at.y - world::height(x, z);
             assert!(off.abs() < 0.1, "{off} off at {x}, {z}");
+        }
+    }
+
+    /// Walked at from either side and not quite straight, with nothing held but the
+    /// way, it ducks by itself: a phone has no crouch.
+    #[test]
+    fn the_arch_is_walked_under() {
+        let mut app = new_game();
+        press(&mut app, "play");
+        let e = app
+            .world_mut()
+            .query_filtered::<Entity, With<player::You>>()
+            .single(app.world())
+            .unwrap();
+        for (from, to) in [(9.0, 17.0), (17.0, 9.0)] {
+            for aside in [-1.0, 0.0, 1.0] {
+                let start = Vec3::new(12.0 + aside, world::height(12.0, from) + 0.1, from);
+                let mut me = app.world_mut().entity_mut(e);
+                me.get_mut::<Player>().unwrap().controlled = false;
+                me.get_mut::<Transform>().unwrap().translation = start;
+                *me.get_mut::<Look>().unwrap() =
+                    Look::toward(start, Vec3::new(12.0, start.y, 13.0));
+                *me.get_mut::<Steer>().unwrap() = Steer {
+                    walk: Vec2::Y,
+                    ..default()
+                };
+                frames(&mut app, 150);
+                let body = app.world().get::<Body>(e).unwrap();
+                let past = (body.feet.z - 13.0) * (to - 13.0f32).signum();
+                assert!(
+                    past > 2.0 && !body.crouched,
+                    "{from} {aside}: {}",
+                    body.feet
+                );
+            }
         }
     }
 }

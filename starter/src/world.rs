@@ -202,7 +202,7 @@ fn ruins(
             Weathered::stone().edges(Edges::Cylinder),
         );
     }
-    // A low arch to duck under.
+    // A low arch. The player ducks under it by itself (`Player::ducks`).
     let arch = on(12.0, 13.0);
     for x in [-1.6, 1.6] {
         put(
