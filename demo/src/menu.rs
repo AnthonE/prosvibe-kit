@@ -64,7 +64,7 @@ pub fn plugin(app: &mut App) {
             .menu(
                 "how",
                 Menu::new("How to play")
-                    .text("Keys: walk, jump twice, crouch under the low roof. Esc is this menu.")
+                    .text("Keys: walk, jump twice, and you duck under the low roof by yourself. Esc is this menu.")
                     .text(
                         "Phone: the left thumb walks. On the right, drag to look and tap to jump.",
                     )

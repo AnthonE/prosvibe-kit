@@ -50,6 +50,8 @@ a slow computer as on a fast one.
 It is on from the start:
 
 - **A jump just after an edge still counts**, and so does one just before landing.
+- **You duck by yourself** under what is too low to walk under. The crouch key works
+  too, and `ducks: false` leaves it to the key.
 - **Stairs are smooth.** So is going down them.
 - **The view dips when you land**, more the further you fell, and bobs as you walk.
 - **Third person** keeps the camera out of walls.
@@ -58,7 +60,7 @@ And three you add:
 
 ```rust
 // Your model, as a child of the player. It turns, leans into a run,
-// stretches off a jump and squashes on a landing. It faces -Z.
+// stretches off a jump, squashes on a landing and ducks. It faces -Z.
 commands.spawn((Figure::default(), model, ChildOf(player)));
 
 // A gun or a torch, as a child of the camera. It lags, bobs and sways.

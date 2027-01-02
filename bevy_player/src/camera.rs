@@ -220,11 +220,14 @@ pub struct Held {
     pub sway: f32,
     /// How much a kick throws it.
     pub recoil: f32,
-    s: Sway,
+    /// Its own. Left to `..default()`.
+    #[doc(hidden)]
+    pub s: Sway,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-struct Sway {
+#[doc(hidden)]
+pub struct Sway {
     /// Where it was put, and where it was last drawn.
     rest: Option<(Transform, Transform)>,
     look: Option<Look>,

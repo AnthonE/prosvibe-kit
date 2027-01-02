@@ -184,3 +184,12 @@ fn nothing_odd_is_fatal() {
     app.world_mut().despawn(eye);
     app.update();
 }
+
+#[test]
+fn the_wind_can_be_written_out() {
+    let w = Wind {
+        strength: 0.9,
+        ..default()
+    };
+    assert_eq!(w.strength, 0.9);
+}

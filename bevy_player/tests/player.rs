@@ -467,3 +467,23 @@ fn a_thing_in_the_hand_kicks_and_settles() {
     frames(&mut app, 120);
     assert!(at(&app, gun).distance(rest.translation) < 0.005);
 }
+
+#[test]
+fn a_figure_ducks_as_far_as_it_is_told() {
+    for (duck, tall) in [(1.0, 1.15 / 1.8), (0.0, 1.0)] {
+        let mut app = app();
+        floor(&mut app);
+        let p = app.world_mut().spawn(bot()).id();
+        let figure = Figure { duck, ..default() };
+        let f = app.world_mut().spawn((figure, ChildOf(p))).id();
+        app.world_mut().spawn(Held {
+            sway: 0.5,
+            ..default()
+        });
+        frames(&mut app, 10);
+        app.world_mut().get_mut::<Steer>(p).unwrap().crouch = true;
+        frames(&mut app, 60);
+        let now = app.world().get::<Transform>(f).unwrap().scale.y;
+        assert!((now - tall).abs() < 0.01, "{now} for {tall}");
+    }
+}

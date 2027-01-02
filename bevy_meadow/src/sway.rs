@@ -38,7 +38,9 @@ pub struct Wind {
     pub strength: f32,
     /// How long a trodden trail takes to stand up again, seconds.
     pub recovery: f32,
-    blast: Option<(Vec2, f32)>,
+    /// Its own: see [`blast`](Self::blast). Left to `..default()`.
+    #[doc(hidden)]
+    pub blast: Option<(Vec2, f32)>,
 }
 
 impl Default for Wind {

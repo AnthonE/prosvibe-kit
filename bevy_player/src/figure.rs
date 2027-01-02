@@ -20,13 +20,19 @@ pub struct Figure {
     /// How much it leans, and how much it squashes. 1 is as made, 0 is none.
     pub lean: f32,
     pub squash: f32,
+    /// How much a crouch is shown by making it smaller. 0 is none, for a model that has
+    /// a crouch of its own.
+    pub duck: f32,
     /// How long a turn takes, seconds.
     pub turn: f32,
-    s: Pose,
+    /// Its own. Left to `..default()`.
+    #[doc(hidden)]
+    pub s: Pose,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-struct Pose {
+#[doc(hidden)]
+pub struct Pose {
     /// How it was put, and how it was last drawn.
     rest: Option<(Transform, Transform)>,
     yaw: Option<f32>,
@@ -45,6 +51,7 @@ impl Default for Figure {
             aims: false,
             lean: 1.0,
             squash: 1.0,
+            duck: 1.0,
             turn: 0.07,
             s: Pose::default(),
         }
@@ -107,7 +114,7 @@ pub(crate) fn pose(
         for l in lands.iter().filter(|l| l.player == e) {
             f.squash_by(0.16 * (l.speed / 9.0).clamp(0.15, 1.3));
         }
-        let (lean, squash, slow, aims) = (f.lean, f.squash, f.turn, f.aims);
+        let (lean, squash, slow, aims, ducks) = (f.lean, f.squash, f.turn, f.aims, f.duck);
         let s = &mut f.s;
         let v = body.velocity.xz();
         // The way it faces, the short way round.
@@ -151,6 +158,13 @@ pub(crate) fn pose(
         };
         let tall = (1.0 + (s.squash.x + long) * squash).clamp(0.5, 1.5);
         let wide = 1.0 / tall.sqrt();
+        // Down in a crouch, and bent over the way it faces.
+        let down = body.duck * body.duck * (3.0 - 2.0 * body.duck) * ducks;
+        let low = (p.crouch_height / p.height.max(0.1)).clamp(0.2, 1.0);
+        let tall = tall * (1.0 - down * (1.0 - low));
+        let wide = wide * (1.0 + 0.10 * down);
+        let bent = Vec2::new(-yaw.sin(), -yaw.cos()) * 0.16 * down;
+        let over = over + bent;
         // Its head goes that way: about the line across it on the ground.
         let tip = Quat::from_scaled_axis(Vec3::new(over.y, 0.0, -over.x));
         let rest = match s.rest {

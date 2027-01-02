@@ -217,6 +217,11 @@ if (what === 'gaps') {
       await touch('touchEnd');
       ok(await is('!s.grounded'), `${name}: a tap jumps`);
     }
+    // Only walked ahead, it ducks through the low tunnel by itself.
+    const low = await open('?bare&page=run&z=-1&go=1', null, false, tab);
+    const ducked = (test) => low.waitForFunction(`import('./demo.js').then((d) => { const s = JSON.parse(d.status()); return ${test}; })`, null, { timeout: 90000, polling: 50 }).then(() => true, () => false);
+    ok(await ducked('s.at[2] < -7.2 && !s.crouched'), `${name}: it ducks through a tunnel by itself`);
+    await low.close();
     // The game's own UI: a spell costs mana, and the button wakes with a pick.
     await page.getByRole('link', { name: 'UI', exact: true }).click();
     await page.waitForSelector('body[data-ready]', { timeout: 60000 });

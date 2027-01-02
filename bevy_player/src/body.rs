@@ -31,6 +31,9 @@ pub struct Player {
     /// sprint.
     pub sprint: f32,
     pub crouch_speed: f32,
+    /// Walked into something low that it would fit under, it ducks by itself: no key
+    /// to reach for, and a phone has none.
+    pub ducks: bool,
     /// How fast it gets to top speed, and how fast it stops. 10 and 6 are
     /// quick, with a little weight.
     pub accel: f32,
@@ -83,6 +86,7 @@ impl Player {
             back: 0.89,
             sprint: 6.86,
             crouch_speed: 3.5,
+            ducks: true,
             accel: 10.0,
             friction: 6.0,
             air: 8.0,
@@ -95,9 +99,9 @@ impl Player {
             hop: true,
             radius: 0.35,
             height: 1.8,
-            crouch_height: 1.3,
+            crouch_height: 1.15,
             eye: 1.6,
-            crouch_eye: 1.1,
+            crouch_eye: 0.95,
             step: 0.5,
             slope: 46.0,
         }
@@ -120,7 +124,7 @@ impl Player {
             radius: 0.4,
             height: 1.75,
             crouch_height: 1.05,
-            crouch_eye: 0.95,
+            crouch_eye: 0.9,
             slope: 50.0,
             ..Self::shooter()
         }
@@ -134,7 +138,7 @@ impl Player {
             aside: 1.0,
             back: 1.0,
             sprint: 9.5,
-            crouch_speed: 3.0,
+            crouch_speed: 4.5,
             accel: 14.0,
             friction: 11.0,
             air: 28.0,
@@ -341,12 +345,13 @@ impl Body {
         });
         self.feet += out;
 
-        self.crouch(p, steer, s);
-
         let walk = steer.walk.clamp_length_max(1.0);
         let push = walk.length();
         let turn = Quat::from_rotation_y(yaw);
         let way = (turn * Vec3::new(walk.x, 0.0, -walk.y)).normalize_or_zero();
+        let low = p.ducks && self.grounded && push > 0.0 && self.is_low(p, s, way);
+        self.crouch(p, steer.crouch || low, s);
+
         let top = if self.crouched && self.grounded {
             p.crouch_speed
         } else if push > 0.0 {
@@ -435,9 +440,30 @@ impl Body {
         self.lag *= (-16.0 * DT).exp();
     }
 
-    fn crouch(&mut self, p: &Player, steer: &Steer, s: &Solids) {
+    /// Whether the way ahead is too low to walk and high enough to duck under.
+    fn is_low(&self, p: &Player, s: &Solids, way: Vec3) -> bool {
+        const AHEAD: f32 = 0.35;
+        let r = p.radius;
+        // Its head, where it is when it stands.
+        let head = self.feet + Vec3::Y * (p.height - r);
+        let head = Pill {
+            a: head,
+            b: head,
+            r,
+        };
+        if s.sweep(head, way * AHEAD).is_none() {
+            return false;
+        }
+        // And all of it ducked, but for what a step would clear.
+        let over = (p.step * 0.6).min(p.crouch_height * 0.4);
+        let feet = self.feet + Vec3::Y * over;
+        let body = Pill::standing(feet, r, p.crouch_height - over);
+        s.sweep(body, way * (AHEAD + r)).is_none()
+    }
+
+    fn crouch(&mut self, p: &Player, want: bool, s: &Solids) {
         let lift = (p.height - p.crouch_height).max(0.0);
-        if steer.crouch && !self.crouched {
+        if want && !self.crouched {
             self.crouched = true;
             if !self.grounded {
                 // In the air the legs come up and the head stays.
@@ -445,7 +471,7 @@ impl Body {
                 self.before.y += lift;
                 self.duck = 1.0;
             }
-        } else if !steer.crouch && self.crouched {
+        } else if !want && self.crouched {
             let mut pill = self.pill(p, self.feet);
             pill.r -= SKIN * 0.5;
             if self.grounded {
@@ -1008,7 +1034,10 @@ mod tests {
             Vec3::new(2.0, 3.0, -2.0),
         );
         let s = Solids::of(t);
-        let p = Player::shooter();
+        let p = Player {
+            ducks: false,
+            ..Player::shooter()
+        };
         let mut b = at(0.0, 0.0, 0.0);
         run(&mut b, &p, AHEAD, &s, 1.5);
         assert!(b.feet.z > -2.0, "its head is in the way");
@@ -1022,6 +1051,72 @@ mod tests {
         assert!(b.crouched, "no room to stand");
         run(&mut b, &p, AHEAD, &s, 2.0);
         assert!(!b.crouched && b.feet.z < -6.4, "{:?}", b.feet);
+    }
+
+    /// Walked at from every side it would be, off its middle too, and with nothing
+    /// held but the way.
+    #[test]
+    fn it_ducks_under_what_is_low_by_itself() {
+        let mut t = floor();
+        // An arch: two posts and a roof.
+        for x in [-1.6, 1.6] {
+            block(
+                &mut t,
+                Vec3::new(x - 0.35, 0.0, -5.0),
+                Vec3::new(x + 0.35, 3.0, -2.0),
+            );
+        }
+        block(
+            &mut t,
+            Vec3::new(-2.2, 1.4, -5.0),
+            Vec3::new(2.2, 2.0, -2.0),
+        );
+        // A wall, a table and a bar at the chest, which are not for ducking.
+        block(
+            &mut t,
+            Vec3::new(8.0, 0.0, -3.0),
+            Vec3::new(12.0, 3.0, -2.0),
+        );
+        block(
+            &mut t,
+            Vec3::new(14.0, 0.0, -3.0),
+            Vec3::new(18.0, 1.0, -2.0),
+        );
+        block(
+            &mut t,
+            Vec3::new(20.0, 0.9, -3.0),
+            Vec3::new(24.0, 2.0, -2.0),
+        );
+        let s = Solids::of(t);
+        for p in [Player::shooter(), Player::survival(), Player::platformer()] {
+            for deg in [-25.0f32, -10.0, 0.0, 10.0, 25.0] {
+                for x in [-0.7, 0.0, 0.7] {
+                    let yaw = deg.to_radians();
+                    // So that it comes to the mouth at `x`.
+                    let mut b = at(x + 2.0 * yaw.tan(), 0.0, 0.0);
+                    let (mut under, mut flips, mut was) = (false, 0, false);
+                    for _ in 0..(4.0 * HZ) as usize {
+                        b.tick(&p, &AHEAD, yaw, &s, |_| ());
+                        under |= b.feet.z < -2.5 && b.feet.z > -4.5 && b.crouched;
+                        flips += usize::from(b.crouched != was);
+                        was = b.crouched;
+                    }
+                    assert!(
+                        under && b.feet.z < -5.5 && !b.crouched,
+                        "{deg} {x}: {:?}",
+                        b.feet
+                    );
+                    assert_eq!(flips, 2, "down once and up once");
+                }
+            }
+            for x in [10.0, 16.0, 22.0] {
+                let mut b = at(x, 0.0, 0.0);
+                for _ in 0..(1.5 * HZ) as usize {
+                    b.tick(&p, &AHEAD, 0.0, &s, |_| ());
+                    assert!(!b.crouched, "nothing to duck under at {x}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -1092,7 +1187,10 @@ mod tests {
                 let f = b.feet;
                 let m = w - p.radius + 0.02;
                 assert!(
-                    f.x.abs() < m && f.z.abs() < m && f.y > -0.02 && f.y < h - 1.25,
+                    f.x.abs() < m
+                        && f.z.abs() < m
+                        && f.y > -0.02
+                        && f.y < h - p.crouch_height + 0.02,
                     "{i}: {f}"
                 );
             }

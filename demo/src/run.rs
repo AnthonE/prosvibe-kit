@@ -4,7 +4,8 @@
 //!
 //! Knobs: `kind` (0 shooter, 1 survival, 2 platformer), `first=1` through its
 //! eyes, `motion` is how much the camera moves by itself, `x`, `y`, `z` and
-//! `yaw` put it somewhere, `go=1` runs it ahead by itself and `hop=1` jumps.
+//! `yaw` put it somewhere, `go=1` runs it ahead by itself `hop=1` jumps and
+//! `low=1` crouches.
 
 use bevy::prelude::*;
 use bevy_player::*;
@@ -63,6 +64,9 @@ struct Pad(Vec3);
 struct Foot(f32);
 #[derive(Component)]
 struct Hand(f32);
+/// All of it but the feet.
+#[derive(Component)]
+struct Torso;
 #[derive(Component)]
 struct Blaster;
 
@@ -294,14 +298,31 @@ fn setup(
             },
         ))
         .id();
-    let figure = commands.spawn((Figure::default(), ChildOf(player))).id();
+    let figure = commands
+        .spawn((
+            // It bends by itself, in `feet`.
+            Figure {
+                duck: 0.5,
+                ..default()
+            },
+            ChildOf(player),
+        ))
+        .id();
+    let torso = commands
+        .spawn((
+            Torso,
+            Transform::default(),
+            Visibility::default(),
+            ChildOf(figure),
+        ))
+        .id();
     let mut part = |m: Mesh, c: &Handle<StandardMaterial>, t: Transform| {
         commands
             .spawn((
                 Mesh3d(meshes.add(m)),
                 MeshMaterial3d(c.clone()),
                 t,
-                ChildOf(figure),
+                ChildOf(torso),
             ))
             .id()
     };
@@ -353,7 +374,7 @@ fn setup(
         })
         .into();
     for (e, s) in feet {
-        commands.entity(e).insert(Foot(s));
+        commands.entity(e).insert((Foot(s), ChildOf(figure)));
     }
     for (e, s) in hands {
         commands.entity(e).insert(Hand(s));
@@ -466,11 +487,12 @@ fn choose(
 
 /// For a picture, or a test.
 fn by_itself(time: Res<Time>, knobs: Res<Knobs>, mut players: Query<&mut Steer>) {
-    if !knobs.on("go") && !knobs.on("hop") {
+    if !knobs.on("go") && !knobs.on("hop") && !knobs.on("low") {
         return;
     }
     for mut s in &mut players {
         s.walk.y = knobs.get("go").max(s.walk.y);
+        s.crouch |= knobs.on("low");
         s.jump |= knobs.on("hop") && time.elapsed_secs() % 1.6 < 0.3;
     }
 }
@@ -522,6 +544,7 @@ fn feet(
     players: Query<(&Body, &Player)>,
     mut feet: Query<(&Foot, &mut Transform), Without<Hand>>,
     mut hands: Query<(&Hand, &mut Transform), Without<Foot>>,
+    mut torso: Query<&mut Transform, (With<Torso>, Without<Foot>, Without<Hand>)>,
     mut going: Local<f32>,
     mut air: Local<f32>,
 ) {
@@ -534,14 +557,17 @@ fn feet(
     };
     *going += (to - *going) * k;
     *air += (f32::from(!b.grounded) - *air) * k;
-    let squat = 1.0 - b.duck * 0.28;
+    for mut t in &mut torso {
+        t.translation = Vec3::new(0.0, -0.26, 0.06) * b.duck;
+        t.rotation = Quat::from_rotation_x(-0.22 * b.duck);
+    }
     for (f, mut t) in &mut feet {
         // It lands ahead, goes back along the ground, and swings through.
         let phase = (b.stride + if f.0 < 0.0 { 0.0 } else { 1.0 }) * std::f32::consts::PI;
         let swing = phase.cos();
         let up = (-phase.sin()).max(0.0);
         t.translation = Vec3::new(
-            f.0 * 0.16,
+            f.0 * (0.16 + 0.12 * b.duck),
             0.1 + up * 0.24 * *going + *air * 0.16,
             -swing * 0.34 * *going + *air * f.0 * 0.14,
         );
@@ -552,7 +578,7 @@ fn feet(
         let phase = (b.stride + if h.0 < 0.0 { 1.0 } else { 0.0 }) * std::f32::consts::PI;
         t.translation = Vec3::new(
             h.0 * (0.44 + *air * 0.12),
-            (0.85 + *air * 0.38) * squat + phase.sin().abs() * 0.06 * *going,
+            0.85 + *air * 0.38 + phase.sin().abs() * 0.06 * *going,
             -phase.cos() * 0.30 * *going - 0.04,
         );
     }
